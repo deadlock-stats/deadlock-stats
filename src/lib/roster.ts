@@ -13,6 +13,14 @@ export function openSeats(live: LiveRoster | null, team: number, teamSize: numbe
   return Math.max(0, teamSize - players.filter((p) => p.team === team).length);
 }
 
+/**
+ * The enemy heroes. The top bar has them first, by name; a hero with a renamed skin ("Spike Spiegel"
+ * for Holliday) has no match there, then the roster with its hero ids knows more.
+ */
+export function enemyTeam(fromNames: number[], fromRoster: number[]): number[] {
+  return fromRoster.length > fromNames.length ? fromRoster : fromNames;
+}
+
 /** Players split into teams, the local player's team first. */
 export function rosterTeams(live: LiveRoster | null, ownAccountId: number | null) {
   const players = live?.roster?.players ?? [];

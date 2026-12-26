@@ -2,7 +2,7 @@ import { useMemo, useRef } from "react";
 import type { GameState } from "./api";
 import { heroByName, useHeroes } from "./assets";
 import { useLiveRoster, useModTeam } from "./live";
-import { rosterTeams } from "./roster";
+import { enemyTeam, rosterTeams } from "./roster";
 
 export type MatchTeams = {
   enemies: number[];
@@ -21,12 +21,10 @@ export function useMatchTeams(game: GameState | null): MatchTeams {
   const heroes = useHeroes();
   const next = useMemo(() => {
     const roster = rosterTeams(live, game?.localAccountId ?? null);
-    const fromGame = (mod?.enemies ?? [])
-      .map((name) => heroByName(heroes.data, name)?.id)
-      .filter((id): id is number => id != null)
-      .sort((a, b) => a - b);
+    const fromGame = (mod?.enemies ?? []).map((name) => heroByName(heroes.data, name)?.id).filter((id): id is number => id != null);
     if (fromGame.length > 0 && mod) {
-      return { enemies: fromGame, allies: roster.allies, complete: fromGame.length >= mod.total };
+      const enemies = [...enemyTeam(fromGame, roster.enemies)].sort((a, b) => a - b);
+      return { enemies, allies: roster.allies, complete: enemies.length >= mod.total };
     }
     return { enemies: roster.enemies, allies: roster.allies, complete: !!live?.roster?.complete };
   }, [live, mod, heroes.data, game?.localAccountId]);

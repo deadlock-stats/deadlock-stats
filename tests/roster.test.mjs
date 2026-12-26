@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { openSeats, rosterPending, rosterTeams } from "../src/lib/roster.ts";
+import { enemyTeam, openSeats, rosterPending, rosterTeams } from "../src/lib/roster.ts";
 
 const player = (accountId, team, heroId) => ({ accountId, team, heroId, name: null });
 const live = (players) => ({ roster: { players } });
@@ -14,6 +14,11 @@ test("leaves out players whose hero is not known yet", () => {
   const t = rosterTeams(live([player(1, 0, 7), player(2, 0, 0), player(3, 1, 0), player(4, 1, 9)]), 1);
   assert.deepEqual([t.allies, t.enemies], [[7], [9]]);
   assert.equal(t.players.length, 4, "they still show in the list");
+});
+
+test("an enemy whose skin has another name comes from the roster", () => {
+  assert.deepEqual(enemyTeam([2, 66], [2, 14, 66]), [2, 14, 66]);
+  assert.deepEqual(enemyTeam([2, 14, 66], []), [2, 14, 66], "no roster yet");
 });
 
 test("without the own player the sides are unknown", () => {
