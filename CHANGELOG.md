@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.4 (2026-12-26)
 
 - **Recordings, new:** your matches by day, with a picture, the result and a strip of your kills, deaths and marks. Clips and added videos have their own tabs.
 - **Video and map in sync:** the match runs on the map right beside your video. Click a kill and both jump there. Swap them, hide the map, or watch both in full screen.
