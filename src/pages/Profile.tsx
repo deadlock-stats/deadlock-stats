@@ -40,6 +40,7 @@ import {
   type ModeId,
 } from "../lib/profileStats";
 import { ShortNote, RankPoints, isEternus } from "../components/ProfileExtras";
+import { isBrawl, ownEnd } from "../lib/matchEnd";
 import { mayNeverHaveBegun } from "../lib/matchLength";
 import { habitTags, styleTags } from "../lib/playerTags";
 import { useRankedSeason, useStanding } from "../lib/leaderboardData";
@@ -207,23 +208,28 @@ function PlayerProfile({
           source: "fresh",
         });
       } else {
-        const durationS = local.startedAt ? local.endedAt - local.startedAt : null;
+        const end = local.end;
+        const own = ownEnd(end);
+        // The lobby is open longer than the match; the match clock is exact, but Street Brawl's starts again each round.
+        const lobbyS = local.startedAt ? local.endedAt - local.startedAt : null;
+        const durationS = end && !isBrawl(local) ? end.clockS : lobbyS;
         // A real one is listed once deadlock-api.com has it.
         if (mayNeverHaveBegun(durationS)) continue;
         out.push({
           matchId: local.matchId,
-          heroId: heroByCodename(heroes.data, local.heroKey)?.id ?? null,
+          heroId: heroByCodename(heroes.data, local.heroKey)?.id ?? own?.heroId ?? null,
           startTime: local.startedAt ?? local.endedAt,
           durationS,
-          won: null,
-          kills: null,
-          deaths: null,
-          assists: null,
-          netWorth: null,
+          won: end?.won ?? null,
+          kills: own?.kills ?? null,
+          deaths: own?.deaths ?? null,
+          assists: own?.assists ?? null,
+          netWorth: own?.souls ?? null,
           mode: modeOfName(local.matchMode),
           source: "pending",
           reports: local.reports,
           endedAt: local.endedAt,
+          end,
         });
       }
     }
@@ -287,7 +293,7 @@ function PlayerProfile({
     })),
     [own.readings, own.matches],
   );
-  const gradeProps = { grades: mode === "brawl" ? undefined : grades, rankName: rankNameOf(ranks.data, ownTier) };
+  const gradeProps = { grades: mode === "brawl" ? undefined : grades, rankName: rankNameOf(ranks.data, ownTier), tier: rankKnown ? ownTier : undefined };
   // A hero tried once or twice says nothing, unless there is nothing else.
   const byMatches = (heroStats.data ?? []).slice().sort((a, b) => b.matches_played - a.matches_played);
   const often = byMatches.filter((h) => h.matches_played >= 3);
@@ -300,7 +306,7 @@ function PlayerProfile({
   const mateName = new Map((mateProfiles.data ?? []).map((p) => [p.account_id, p]));
 
   const steam = profile.data?.[0];
-  const pending = rows.filter((r) => r.source === "pending");
+  const pending = rows.filter((r) => r.source === "pending" && !r.end);
 
   /** Another player always opens on their overview, whatever page the click came from. */
   const openPlayer = (id: number) => {

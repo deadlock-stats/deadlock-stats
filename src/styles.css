@@ -388,7 +388,9 @@ main:has(.hero-stats) { padding-bottom: 12px; }
 .review-place { display: flex; align-items: baseline; gap: 7px; }
 .review-place strong, .review-place .grade { font-family: var(--font-display); font-size: 34px; font-weight: 800; line-height: 1; }
 .review-place .grade { margin-left: 12px; color: var(--tier); }
+.review-place .grade:first-child { margin-left: 0; }
 .review-place .grade-sign { position: static; }
+.review-place + .review-line { margin-top: 6px; }
 .match-review h3 { margin: 10px 0 1px; font-size: var(--fs-sm); }
 .review-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 24px; align-items: center; gap: 8px; height: 27px; font-size: var(--fs-sm); }
 .review-line > * { grid-row: 1; }
@@ -678,6 +680,8 @@ button.ledger-open:hover { background: var(--panel-2); }
   .scoreboard-row { grid-template-columns: 26px 28px minmax(0, 1fr) 26px 58px 40px; column-gap: 8px; row-gap: 3px; height: 62px; align-content: center; }
   .scoreboard-items { grid-area: 2 / 3 / auto / -1; }
 }
+/* A match still being processed: level in place of items, and no places yet. */
+.scoreboard-row.preview { grid-template-columns: 28px minmax(0, 1fr) 52px 70px 52px; height: 39px; padding-left: 16px; }
 .scoreboard-row.me { background: linear-gradient(90deg, #e8cf9a14, transparent 60%); }
 .mates { padding: 0 0 4px; }
 .mate-row { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 38px; align-items: center; gap: 9px; width: 100%; height: 27px; padding: 0 16px; font-size: var(--fs-sm); cursor: pointer; }

@@ -25,6 +25,8 @@
 //   the overlay's comparison with the player's rank (see watchSouls).
 // - Everyone's souls, level and K/D/A from the top bar, logged every five seconds as
 //   "[DeadlockStats] board ..." (see watchBoard).
+// - How the match ended, from the end screen's panel, logged as "[DeadlockStats] result won" or
+//   "lost" (see watchResult).
 // - Both teams' players: account ids and heroes from the HUD, logged as
 //   "[DeadlockStats] players ..." (see watchPlayers), so the player list needs no broadcast.
 // - Every step is logged to console.log as "[DeadlockStats] ...".
@@ -32,7 +34,7 @@
 "use strict";
 
 var TAG = "[DeadlockStats]";
-var VERSION = "27";
+var VERSION = "30";
 var AUTO = true;                      // buildmod.rs packs false here when automatic loading is off
 var RETRY_S = [2];                    // pause after the 1st, 2nd, ... failed automatic try; the last repeats
 var AUTO_TICK_S = 0.1;
@@ -848,6 +850,55 @@ function watchBoard() {
     msg("board " + lastClock + " " + line);
 }
 
+// ---------------------------------------------------------------- how it ended
+
+// The end screen's panel is there all along, beside the top bar, and wears the winner and the player's
+// team as classes. They stay on it in the hideout afterwards and can still be there in the next match,
+// so the result is repeated and the app only takes it once a match is over.
+var RESULT_EVERY_MS = 1000;
+var RESULT_REPEAT_MS = 5000;
+var endPanel = null;
+var lastEnd = "";
+var resultAt = 0;
+var resultSentAt = 0;
+
+function findEnd() {
+    var p = hudPanel("TopBar");
+    for (var up = 0; p && up < 4; up++) {
+        p = p.GetParent();
+        for (var i = 0; p && i < p.GetChildCount(); i++) if (p.GetChild(i).id === "MatchEnd") return p.GetChild(i);
+    }
+    return null;
+}
+
+// On the panel itself or on what is around it.
+function wears(panel, name) {
+    for (var p = panel; p; p = p.GetParent()) if (p.BHasClass(name)) return true;
+    return false;
+}
+
+// 1 or 2 when exactly one of the two classes is there, else 0.
+function teamOf(panel, before, after) {
+    var first = wears(panel, before + "1" + after);
+    return first === wears(panel, before + "2" + after) ? 0 : first ? 1 : 2;
+}
+
+function watchResult(now) {
+    if (!endPanel || !endPanel.IsValid()) endPanel = findEnd();
+    if (!endPanel) return;
+    var winner = teamOf(endPanel, "Team", "Victory");
+    var own = teamOf(endPanel, "LocalPlayerTeam", "");
+    var end = winner + "/" + own + " shown=" + wears(endPanel, "ShowMatchEnd");
+    if (end !== lastEnd) {
+        lastEnd = end;
+        resultSentAt = 0;
+        msg("probe end screen " + end + " at " + lastClock);
+    }
+    if (!winner || !own || now - resultSentAt < RESULT_REPEAT_MS) return;
+    resultSentAt = now;
+    msg("result " + (winner === own ? "won" : "lost"));
+}
+
 var teamReadAt = 0;
 var playersReadAt = 0;
 
@@ -868,6 +919,10 @@ function tick() {
     } else if (now - boardAt >= BOARD_EVERY_MS) {
         boardAt = now;
         try { watchBoard(); } catch (e) { msg("reading the board failed: " + e); }
+    }
+    if (now - resultAt >= RESULT_EVERY_MS) {
+        resultAt = now;
+        try { watchResult(now); } catch (e) { msg("reading the result failed: " + e); }
     }
     // The shop is only looked at while a build still has to be loaded for this match.
     if (!AUTO || busy() || !autoDue()) return;

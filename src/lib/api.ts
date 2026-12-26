@@ -557,6 +557,16 @@ export type LocalMatch = {
   endedAt: number;
   known: boolean;
   reports: number;
+  /** What the game showed at the end, until the API has the match; only with the build loader. */
+  end: MatchEnd | null;
+};
+export type EndPlayer = LivePlayer & { accountId: number | null };
+export type MatchEnd = {
+  clockS: number;
+  won: boolean | null;
+  players: EndPlayer[];
+  /** Both teams' souls, once a minute. */
+  souls: { clockS: number; own: number; enemy: number }[];
 };
 /** What the app recommended in a match (see `buildlog.rs`). */
 export type RecommendedBuildRecord = {

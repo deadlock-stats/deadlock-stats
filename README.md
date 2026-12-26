@@ -141,7 +141,7 @@ About 3 % in our test on an RX 6600 XT with the graphics card at its limit, and 
 <details>
 <summary><strong>A match is missing from my profile.</strong></summary>
 
-deadlock-api.com can take up to a day to pick up a match. Until then, the app shows what it found in the game's log.
+deadlock-api.com can take up to a day to pick up a match. Until then, the app shows what it found in the game's log. With the build loader that is both teams with K/D/A and souls, and a first grade.
 </details>
 
 <details>

@@ -249,6 +249,7 @@ impl LogParser {
                 } else if state_name.starts_with("postgame")
                     || (GAME_STATE_POST_GAME..=GAME_STATE_END).contains(&state_id)
                 {
+                    state.played_out |= state_name.starts_with("postgame");
                     state.end_match();
                 }
             }
@@ -751,8 +752,9 @@ mod tests {
         feed(&mut parser, &mut state, &["OnGameStateChanged: PreGameWait (6)"]);
         assert_eq!(state.phase, GamePhase::InMatch);
 
+        assert!(!state.played_out);
         feed(&mut parser, &mut state, &["OnGameStateChanged: PostGame (8)"]);
-        assert_eq!(state.phase, GamePhase::PostMatch);
+        assert_eq!((state.phase, state.played_out), (GamePhase::PostMatch, true));
     }
 
     #[test]

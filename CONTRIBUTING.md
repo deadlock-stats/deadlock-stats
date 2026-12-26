@@ -126,7 +126,7 @@ Contacts:
 - **Steam on Linux** is found in the native, Debian, Flatpak and Snap locations. Deadlock runs through Proton and writes `console.log` to the same place in the game folder.
 - **Overlay.** It never takes focus from the game. It needs borderless or windowed mode; under Wayland the compositor decides whether it stays on top.
 - **Recording.** The picture comes from Windows (desktop duplication), never from the game process. Details, measurements and limits are in [docs/recording.md](docs/recording.md).
-- **Match history.** deadlock-api.com can take up to a day to pick up a match. Until then the app shows matches from `console.log` and, unless turned off, reports their IDs so they arrive sooner. Refresh syncs with Steam at most once per hour.
+- **Match history.** deadlock-api.com can take up to a day to pick up a match. Until then the app shows matches from `console.log`, with the build loader including everyone's last values and account ids (kept in `local_matches.json` on this PC until the API has the match), and, unless turned off, reports their IDs so they arrive sooner. Refresh syncs with Steam at most once per hour.
 
 ## Releasing
 

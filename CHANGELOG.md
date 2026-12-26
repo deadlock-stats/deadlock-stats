@@ -8,6 +8,7 @@
 - **Live grade:** how your match is going, compared with your hero in your rank. From minute 5.
 - **Match details on one page:** both teams on the left; your review, the souls lead and the lanes beside them.
 - **Places 1 to 12:** every player is ranked by how they played, compared with others on the same hero.
+- **Matches right after the end:** hero, K/D/A, souls and a first grade are in your match list at once, no longer hours later. Open the match for both teams and the souls lead; items, places and the map replay follow. Needs the build loader.
 - **Map replay, new:** both teams with K/D and souls at every moment, one timeline with kills, deaths, objectives and fights, and controls like the recordings player. Click a player to follow them.
 - **Grades for heroes without a gun:** their matches had none.
 - **Profile** in the sidebar leads back to your profile when a match is open.
@@ -19,6 +20,7 @@
 - **Match list:** a match that was called off before it began no longer stays on "Processing".
 - **Without internet:** recordings and settings still open, and the other pages say what is wrong instead of loading forever.
 - **Overlay closed by you** stays closed, also after a reconnect in the same match.
+- **Heroes with a renamed skin:** the build counts them as enemies too, such as Holliday as "Spike Spiegel".
 - **Build:** when item data cannot be loaded, the app says so and no longer copies an empty build.
 - **Build loader:** uses the shop layout from the game update of December 24. An installed loader is updated by itself once Deadlock is closed.
 

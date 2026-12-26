@@ -5,10 +5,10 @@
 //! team, e the enemies) with the hero id, level, souls and K/D/A. A field the game left empty is empty
 //! here too.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Side {
     Own,
@@ -16,7 +16,7 @@ pub enum Side {
     Enemy,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LivePlayer {
     pub side: Side,

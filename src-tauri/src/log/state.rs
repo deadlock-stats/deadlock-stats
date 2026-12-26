@@ -37,6 +37,9 @@ pub struct GameState {
     pub phase: GamePhase,
     /// In the match and done loading. The lobby alone is not: until then the game still connects.
     pub loaded: bool,
+    /// The game reported its end of the match. Leaving early also leads to `PostMatch`, but not to this.
+    #[serde(skip)]
+    pub played_out: bool,
     pub match_mode: MatchMode,
     /// Hero codename as the log names it, without the `hero_` prefix (e.g. `inferno`).
     pub hero_key: Option<String>,
@@ -61,6 +64,7 @@ impl GameState {
         Self {
             phase: GamePhase::NotRunning,
             loaded: false,
+            played_out: false,
             match_mode: MatchMode::Unknown,
             hero_key: None,
             party_size: 1,
@@ -113,10 +117,12 @@ impl GameState {
     }
 
     pub fn enter_match_intro(&mut self) {
+        self.played_out = false;
         self.phase = GamePhase::MatchIntro;
     }
 
     pub fn start_match(&mut self, mode: MatchMode) {
+        self.played_out = false;
         self.phase = GamePhase::InMatch;
         if mode != MatchMode::Unknown {
             self.match_mode = mode;

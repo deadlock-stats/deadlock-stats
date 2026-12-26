@@ -1,8 +1,10 @@
-import type { Hero, MatchHistoryEntry } from "../lib/api";
+import type { Hero, MatchEnd, MatchHistoryEntry } from "../lib/api";
 import { duration, timeAgo } from "../lib/format";
+import { ownEnd } from "../lib/matchEnd";
 import { endedEarly } from "../lib/matchLength";
 import { modeOfHistory, type MatchModeKind } from "../lib/profileStats";
-import type { MatchGrade } from "../lib/strengths";
+import { liveGrade, type MatchGrade } from "../lib/strengths";
+import { useHeroCurve } from "../lib/strengthsData";
 import { GradeText } from "./PlayerGrade";
 import { HeroIcon } from "./ui";
 
@@ -23,6 +25,8 @@ export type MatchRow = {
   /** Local matches only: how often Deadlock Stats has reported it, and when it ended. */
   reports?: number;
   endedAt?: number;
+  /** What the build loader read at the end; the match can be opened with it. */
+  end?: MatchEnd | null;
 };
 
 /** Over so soon that it says nothing about the player. The log's own length of a pending match ends when the player leaves. */
@@ -53,6 +57,24 @@ function pendingTitle(m: MatchRow): string {
   return tries ? `Not on deadlock-api.com yet · reported ${tries} ${tries === 1 ? "time" : "times"}` : "Not on deadlock-api.com yet";
 }
 
+/** What a match only the local log knows is called: it may still come, or it did not. */
+export function PendingTag({ endedAt, title }: { endedAt: number; title?: string }) {
+  const late = Date.now() / 1000 - endedAt > DAY_S;
+  return (
+    <span className="tag" title={title ?? "Not on deadlock-api.com yet"}>
+      {late ? "Partial" : "Processing"}
+    </span>
+  );
+}
+
+/** From the values at the end, against the same minute at the rank. */
+function EndGrade({ end, tier, rankName }: { end: MatchEnd; tier: number | null | undefined; rankName?: string }) {
+  const own = ownEnd(end);
+  const curve = useHeroCurve(own?.heroId ?? null, tier ?? null, tier !== undefined);
+  const grade = liveGrade(curve.data ?? [], end.clockS, own);
+  return grade ? <GradeText grade={grade.grade} title={`So far better than ${grade.score} of 100 in ${rankName}`} /> : <span className="muted">–</span>;
+}
+
 /** A player's matches, newest first; a click opens one. */
 export function MatchTable({
   rows,
@@ -60,6 +82,7 @@ export function MatchTable({
   oneHero = false,
   grades: all,
   rankName,
+  tier,
   onOpen,
 }: {
   rows: MatchRow[];
@@ -69,6 +92,8 @@ export function MatchTable({
   /** By match id, against the rank `rankName`; the column is left out where no listed match has one. */
   grades?: Map<number, MatchGrade>;
   rankName?: string;
+  /** The rank behind `rankName`; undefined while it loads. */
+  tier?: number | null;
   onOpen: (matchId: number) => void;
 }) {
   const grades = all && rows.some((m) => all.has(m.matchId)) ? all : undefined;
@@ -93,6 +118,7 @@ export function MatchTable({
         {rows.map((m) => {
           const h = m.heroId != null ? heroById.get(m.heroId) : undefined;
           const pending = m.source === "pending";
+          const closed = pending && !m.end;
           const early = isEarly(m);
           const outcome = m.won == null ? "open" : m.won ? "win" : "loss";
           const resultName = m.won == null ? "No result" : m.won ? "Win" : "Loss";
@@ -100,7 +126,7 @@ export function MatchTable({
           const grade = grades?.get(m.matchId);
           /** What opens the match from the keyboard: the hero in its row. */
           const opener = (content: React.ReactNode) =>
-            pending ? (
+            closed ? (
               <span className="inline">{content}</span>
             ) : (
               <button type="button" className="link inline strong" data-match={m.matchId}>
@@ -110,8 +136,8 @@ export function MatchTable({
           return (
             <tr
               key={m.matchId}
-              className={pending ? undefined : "clickable"}
-              onClick={() => !pending && onOpen(m.matchId)}
+              className={closed ? undefined : "clickable"}
+              onClick={() => !closed && onOpen(m.matchId)}
               title={pending ? pendingTitle(m) : early ? `Over after ${duration(m.durationS ?? 0)}, most likely because someone left. Not in the stats.` : "Show details"}
             >
               <td className={`outcome ${outcome}`} title={resultName}>{result}</td>
@@ -121,12 +147,15 @@ export function MatchTable({
                     <HeroIcon hero={h} />
                     {!oneHero && (h?.name ?? "Unknown hero")}
                     {early && <span className="tag">Early</span>}
+                    {pending && m.end && <PendingTag endedAt={m.endedAt ?? m.startTime} title={pendingTitle(m)} />}
                   </>,
                 )}
               </td>
               {grades && (
                 <td className="grade-cell">
-                  {grade ? (
+                  {pending && m.end && m.mode !== "brawl" ? (
+                    <EndGrade end={m.end} tier={tier} rankName={rankName} />
+                  ) : grade ? (
                     <GradeText grade={grade.grade} title={`Better than ${grade.score} of 100 matches in ${rankName}`} />
                   ) : (
                     <span className="muted">–</span>

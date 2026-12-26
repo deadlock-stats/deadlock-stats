@@ -7,6 +7,7 @@
 //! GPL-3.0); this is a new implementation on top of the app's own API client.
 
 use crate::api::ApiClient;
+use crate::matchend::MatchEnd;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -14,6 +15,8 @@ use tokio::sync::Mutex;
 
 const FILE_NAME: &str = "local_matches.json";
 const KEEP: usize = 100;
+/// How many of them keep what the game showed at the end.
+const KEEP_END: usize = 20;
 /// Matches older than this are no longer reported; the regular ingest has them by then.
 const REPORT_WINDOW_S: u64 = 48 * 3600;
 /// When a player never connects, the game gives up after about two minutes of waiting.
@@ -35,6 +38,9 @@ pub struct LocalMatch {
     pub reports: u32,
     #[serde(default)]
     pub last_report_at: Option<u64>,
+    /// What the game showed at the end, until the API has the match. Only with the build loader.
+    #[serde(default)]
+    pub end: Option<MatchEnd>,
 }
 
 impl LocalMatch {
@@ -85,11 +91,27 @@ impl LocalMatches {
             old.match_mode = entry.match_mode;
             old.started_at = entry.started_at.or(old.started_at);
             old.ended_at = entry.ended_at;
+            old.end = entry.end.or(old.end.take());
             self.save(&matches);
             return true;
         }
         matches.insert(0, entry);
         matches.truncate(KEEP);
+        for older in matches.iter_mut().skip(KEEP_END) {
+            older.end = None;
+        }
+        self.save(&matches);
+        true
+    }
+
+    /// The end screen's lines come after the match was recorded. Returns false if nothing changed.
+    pub async fn set_end(&self, match_id: u64, end: MatchEnd) -> bool {
+        let mut matches = self.matches.lock().await;
+        let Some(entry) = matches.iter_mut().find(|m| m.match_id == match_id && !m.known) else { return false };
+        if entry.end.as_ref() == Some(&end) {
+            return false;
+        }
+        entry.end = Some(end);
         self.save(&matches);
         true
     }
@@ -129,6 +151,7 @@ impl LocalMatches {
         for m in matches.iter_mut() {
             if known.contains(&m.match_id) && !m.known {
                 m.known = true;
+                m.end = None;
                 changed = true;
             }
             if reported.contains(&m.match_id) {
@@ -239,6 +262,7 @@ mod tests {
             known: false,
             reports: 0,
             last_report_at: None,
+            end: None,
         }
     }
 
@@ -260,6 +284,23 @@ mod tests {
 
         let reloaded = LocalMatches::load(&dir);
         assert!(reloaded.list().await.iter().any(|m| m.match_id == 10 && m.known));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn the_end_stays_until_the_api_has_the_match() {
+        let dir = std::env::temp_dir().join(format!("dc-matches-end-{}", std::process::id()));
+        let end = |won| MatchEnd { clock_s: 1800, won, players: Vec::new(), souls: Vec::new() };
+        let store = LocalMatches::load(&dir);
+        store.record(LocalMatch { end: Some(end(None)), ..entry(30, 1_000_000) }).await;
+        assert!(store.set_end(30, end(Some(true))).await);
+        assert!(!store.set_end(30, end(Some(true))).await, "nothing new");
+        assert!(!store.set_end(31, end(None)).await, "not recorded");
+        assert_eq!(LocalMatches::load(&dir).list().await[0].end, Some(end(Some(true))));
+
+        store.mark(&[30], &[30], 1_000_100).await;
+        assert_eq!(store.list().await[0].end, None);
+        assert!(!store.set_end(30, end(None)).await);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

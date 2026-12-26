@@ -462,16 +462,29 @@ function usualAt(curve: CurvePoint[], timeS: number, metric: Metric): AverageSpr
 
 export type LiveGrade = { grade: Grade; /** Of 100 players of the rank on this hero, how many do worse at this minute. */ score: number };
 
+/** One number with what is usual, and of 100 players how many do worse. */
+export type LiveReading = { value: number; usual: number; score: number };
+
 /** Farming, fighting and dying at this minute; null where the rank has too few matches. */
-export function liveGrade(curve: CurvePoint[], timeS: number, me: LivePlayer | undefined): LiveGrade | null {
+export function liveReadings(curve: CurvePoint[], timeS: number, me: LivePlayer | undefined): Record<"souls" | "fights" | "deaths", LiveReading> | null {
   if (!me || timeS < MIN_GRADE_S) return null;
-  const share = (metric: Metric, value: number | null) => {
+  const read = (metric: Metric, value: number | null): LiveReading | null => {
     const usual = usualAt(curve, timeS, metric);
-    return value == null || !usual || usual.std <= 0 ? null : 100 * normalShare((value - usual.avg) / usual.std);
+    return value == null || !usual || usual.std <= 0 ? null : { value, usual: usual.avg, score: 100 * normalShare((value - usual.avg) / usual.std) };
   };
-  const [souls, kills, assists, deaths] = [share("net_worth", me.souls), share("kills", me.kills), share("assists", me.assists), share("deaths", me.deaths)];
-  if (souls == null || kills == null || assists == null || deaths == null) return null;
-  const average = mean([souls, (kills + assists) / 2, 100 - deaths]);
+  const [souls, kills, assists, deaths] = [read("net_worth", me.souls), read("kills", me.kills), read("assists", me.assists), read("deaths", me.deaths)];
+  if (!souls || !kills || !assists || !deaths) return null;
+  return {
+    souls,
+    fights: { value: kills.value + assists.value, usual: kills.usual + assists.usual, score: (kills.score + assists.score) / 2 },
+    deaths: { ...deaths, score: 100 - deaths.score },
+  };
+}
+
+export function liveGrade(curve: CurvePoint[], timeS: number, me: LivePlayer | undefined): LiveGrade | null {
+  const readings = liveReadings(curve, timeS, me);
+  if (!readings) return null;
+  const average = mean([readings.souls.score, readings.fights.score, readings.deaths.score]);
   const score = Math.min(99, Math.max(1, Math.round(100 * normalShare((average - SPREAD.avg) / SPREAD.std))));
   return { score, grade: gradeOf(score) };
 }

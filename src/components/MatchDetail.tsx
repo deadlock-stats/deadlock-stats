@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiCallError, apiGet, call, matchMetadataSchema, query, type Hero, type Item, type RecommendedBuildRecord } from "../lib/api";
-import { useGameState, useSteamProfiles } from "../lib/live";
+import { useGameState, useLocalMatches, useSteamProfiles } from "../lib/live";
 import { rankNameOf, shopItemIndex, useItems, useRanks } from "../lib/assets";
 import { BUILD_SECTIONS, PHASES } from "../lib/buildSelection";
 import { followedBuild, followedCount } from "../lib/followedBuild";
@@ -20,11 +20,14 @@ import {
   type LeadPoint,
   type Purchase,
 } from "../lib/matchDetail";
+import { isBrawl } from "../lib/matchEnd";
 import { LANE_END_S } from "../lib/phases";
 import { shortSouls } from "../lib/souls";
 import { useMatchRanking } from "../lib/strengthsData";
 import { MapReplay } from "./MapReplay";
+import { MatchPreview } from "./MatchPreview";
 import { MatchReview } from "./MatchReview";
+import { PendingTag } from "./MatchTable";
 import { GradeText } from "./PlayerGrade";
 import { SoulsLead } from "./SoulsLead";
 import { AbilityIcon, ErrorNote, HeroIcon, Icon, ItemIcon, Panel, Skeleton } from "./ui";
@@ -73,6 +76,8 @@ export function MatchDetail({
   const names = useSteamProfiles(players.map((p) => p.account_id));
   const nameOf = new Map((names.data ?? []).map((p) => [p.account_id, p.personaname ?? null]));
   const info = meta.data?.match_info;
+  const local = useLocalMatches().find((m) => m.matchId === matchId);
+  const preview = !info && local?.end ? { match: local, end: local.end } : null;
   const [focusId, setFocusId] = useState(highlight);
   const [tab, setTab] = useState<Tab>(replayAt != null ? "replay" : "match");
   const [watchAt, setWatchAt] = useState(replayAt);
@@ -126,6 +131,15 @@ export function MatchDetail({
             {duration(info.duration_s)} · {timeAgo(info.start_time)}
           </span>
         )}
+        {preview && (
+          <>
+            <span className="muted small num">
+              {!isBrawl(preview.match) && `${duration(preview.end.clockS)} · `}
+              {timeAgo(preview.match.startedAt ?? preview.match.endedAt)}
+            </span>
+            <PendingTag endedAt={preview.match.endedAt} title="Items, places, lanes and the map replay come with deadlock-api.com's data" />
+          </>
+        )}
         {info && (
           <div className="tabs" role="tablist" aria-label="Match">
             {TABS.map(([id, text]) => (
@@ -141,7 +155,9 @@ export function MatchDetail({
         </button>
       </header>
 
-      {!info && (
+      {preview && <MatchPreview match={preview.match} end={preview.end} accountId={highlight} heroById={heroById} onSelect={onSelect} />}
+
+      {!info && !preview && (
         <Panel>
           {meta.isPending ? (
             <Skeleton rows={6} height={40} />

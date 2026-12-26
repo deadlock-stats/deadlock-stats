@@ -17,6 +17,7 @@ pub mod overlay;
 pub mod log;
 pub mod logfile;
 pub mod matchcache;
+pub mod matchend;
 pub mod matches;
 pub mod mpo;
 pub mod recording;
@@ -874,6 +875,10 @@ pub fn run() {
             let board = Arc::new(board::BoardStore::default());
             let state_board = board.clone();
             let line_board = board.clone();
+            let match_end = Arc::new(matchend::MatchEndTracker::default());
+            let state_end = match_end.clone();
+            let line_end = match_end.clone();
+            let line_store = local_matches.clone();
             let line_roster = roster.clone();
             let match_store = local_matches.clone();
             let line_builds = build_log.clone();
@@ -890,6 +895,7 @@ pub fn run() {
                     }
                     was_in_match.store(in_match, Ordering::Relaxed);
                     state_autoload.set_in_match(in_match, state.match_id);
+                    state_end.on_game_state(state);
                     state_overlay.on_game_state(&handle, in_match, state.loaded, state.match_id);
                     state_recorder.on_game_state(state);
                     if !in_match {
@@ -903,6 +909,7 @@ pub fn run() {
                     }
                 },
                 move |ended: EndedMatch| {
+                    let end = match_end.close(ended.match_id);
                     let store = match_store.clone();
                     let handle = match_handle.clone();
                     tauri::async_runtime::spawn(async move {
@@ -916,6 +923,7 @@ pub fn run() {
                             known: false,
                             reports: 0,
                             last_report_at: None,
+                            end,
                         };
                         if store.record(entry).await {
                             emit_local_matches(handle, store);
@@ -925,13 +933,27 @@ pub fn run() {
                 move |line: &str| {
                     line_roster.on_mod_line(line);
                     line_recorder.on_mod_line(line);
-                    if !line_autoload.in_match() {
+                    let in_match = line_autoload.in_match();
+                    let board_now = board::parse(line);
+                    if in_match && board_now.as_ref().is_some_and(|now| souls.is_hideout(now.clock_s)) {
+                        return;
+                    }
+                    if let Some((match_id, end)) = line_end.on_mod_line(line, board_now.as_ref(), in_match) {
+                        let store = line_store.clone();
+                        let handle = team_handle.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if store.set_end(match_id, end).await {
+                                emit_local_matches(handle, store);
+                            }
+                        });
+                    }
+                    if !in_match {
                         souls.on_hideout_line(line);
                     } else if let Some(now) = souls.on_mod_line(line) {
                         let _ = team_handle.emit("live-souls", now);
                         return;
-                    } else if let Some(now) = board::parse(line) {
-                        if !souls.is_hideout(now.clock_s) && line_board.set(Some(now.clone())) {
+                    } else if let Some(now) = board_now {
+                        if line_board.set(Some(now.clone())) {
                             let _ = team_handle.emit("live-board", now);
                         }
                         return;
