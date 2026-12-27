@@ -3,6 +3,7 @@
 //! full answer is about 1.5 MB, the kept part about a third of that. The newest `KEEP` matches
 //! stay; older files are deleted.
 
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 
@@ -126,19 +127,22 @@ fn file(dir: &Path, id: u64) -> PathBuf {
 }
 
 /// None also for a file with less in it, so its match is asked for once more.
-pub fn load(dir: &Path, id: u64) -> Option<Value> {
-    let bytes = std::fs::read(file(dir, id)).ok()?;
-    let body: Value = serde_json::from_slice(&bytes).ok()?;
-    (body.get("format").and_then(Value::as_u64) == Some(FORMAT)).then_some(body)
+pub fn load(dir: &Path, id: u64) -> Option<String> {
+    #[derive(Deserialize)]
+    struct Stored {
+        format: Option<u64>,
+    }
+    let text = std::fs::read_to_string(file(dir, id)).ok()?;
+    let stored: Stored = serde_json::from_str(&text).ok()?;
+    (stored.format == Some(FORMAT)).then_some(text)
 }
 
 /// Writes the trimmed metadata and deletes the oldest files beyond `KEEP`.
-pub fn store(dir: &Path, id: u64, trimmed: &Value) {
+pub fn store(dir: &Path, id: u64, trimmed: &str) {
     if std::fs::create_dir_all(dir).is_err() {
         return;
     }
-    let Ok(bytes) = serde_json::to_vec(trimmed) else { return };
-    if std::fs::write(file(dir, id), bytes).is_err() {
+    if std::fs::write(file(dir, id), trimmed).is_err() {
         return;
     }
     let Ok(entries) = std::fs::read_dir(dir) else { return };
@@ -203,13 +207,14 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("deadlock-stats-matchcache-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for id in 0..(KEEP as u64 + 3) {
-            store(&dir, id, &json!({"format": FORMAT, "match_info": {"match_id": id}}));
+            store(&dir, id, &json!({"format": FORMAT, "match_info": {"match_id": id}}).to_string());
         }
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), KEEP);
-        store(&dir, 7, &json!({"match_info": {"match_id": 7}}));
+        store(&dir, 7, &json!({"match_info": {"match_id": 7}}).to_string());
         assert!(load(&dir, 7).is_none(), "stored with less in it");
-        store(&dir, 7, &json!({"format": FORMAT, "match_info": {"match_id": 7}}));
-        assert_eq!(load(&dir, 7).unwrap()["match_info"]["match_id"], 7);
+        let stored = json!({"format": FORMAT, "match_info": {"match_id": 7}}).to_string();
+        store(&dir, 7, &stored);
+        assert_eq!(load(&dir, 7), Some(stored));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

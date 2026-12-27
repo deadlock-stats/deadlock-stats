@@ -56,6 +56,7 @@ export async function installUpdate(): Promise<void> {
   let done = 0;
   set({ ...state, phase: "downloading", progress: undefined });
   try {
+    await call<null>("hold_page", { on: true });
     await pending.downloadAndInstall((event) => {
       if (event.event === "Started") total = event.data.contentLength ?? 0;
       else if (event.event === "Progress") {
@@ -66,6 +67,7 @@ export async function installUpdate(): Promise<void> {
     await relaunch();
   } catch (e) {
     set({ phase: "error", version, error: errorText(e) });
+    call<null>("hold_page", { on: false }).catch(() => {});
   }
 }
 

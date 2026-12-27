@@ -214,6 +214,19 @@ impl AutoOverlay {
         self.enabled.store(enabled, Ordering::Relaxed);
     }
 
+    /// Lets go of the hidden window. False while the player wants the overlay.
+    #[cfg(windows)]
+    pub fn unload(&self, app: &AppHandle) -> bool {
+        let _gate = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+        if self.wanted() {
+            return false;
+        }
+        // Before the window goes, or `follow` takes it for closed by the player.
+        self.open.store(false, Ordering::Relaxed);
+        self.shown.store(false, Ordering::Relaxed);
+        app.get_webview_window(LABEL).is_none_or(|window| window.destroy().is_ok())
+    }
+
     fn set_closed(&self, by_player: bool) {
         self.closed.lock().unwrap_or_else(|e| e.into_inner()).by_player = by_player;
     }

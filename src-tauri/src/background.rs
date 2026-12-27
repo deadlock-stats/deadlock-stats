@@ -2,26 +2,50 @@
 //! on, closing hides it, and a tray icon opens it again or quits. When a match starts, it comes up
 //! on the Live page without taking focus, so the game keeps its frame rate and keyboard, and only
 //! where it does not cover Deadlock: with a single screen it stays behind the game.
+//!
+//! A hidden window costs as much memory as an open one. So `KEEP_PAGE` after closing it goes away
+//! completely, and with it every process of the WebView. It comes back when the player opens the app,
+//! and unseen when Deadlock starts, because the page works out the build for the game.
 
 #[cfg(windows)]
-pub use platform::{hide, is_on, match_started, set};
+pub use platform::{follow, hide, hold, is_on, is_unloaded, match_started, open, set};
 
 #[cfg(windows)]
 mod platform {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
     use tauri::menu::{Menu, MenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-    use tauri::{AppHandle, Manager};
+    use tauri::{AppHandle, Manager, WebviewWindowBuilder};
+    use tokio::sync::RwLock;
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowExW, GetClassNameW, GetForegroundWindow, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOPMOST, IsIconic, IsWindowVisible,
-        SW_HIDE, SW_SHOWNA, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetWindowPos, ShowWindow,
+        FindWindowExW, GetClassNameW, GetForegroundWindow, GetWindowPlacement, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOPMOST, IsIconic, IsWindowVisible,
+        SW_HIDE, SW_SHOWMAXIMIZED, SW_SHOWNA, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetWindowPlacement, SetWindowPos, ShowWindow,
+        WINDOWPLACEMENT,
     };
     use windows::core::{PCWSTR, w};
 
+    use crate::log::state::{GamePhase, GameState};
     use crate::log_line;
+    use crate::overlay::AutoOverlay;
 
     const TRAY: &str = "main";
+    /// Opened again within this time, the window is where the player left it.
+    const KEEP_PAGE: Duration = Duration::from_secs(120);
+    const LOOK_EVERY: Duration = Duration::from_secs(3);
+
+    /// The window is gone on purpose: that must not end the app.
+    static UNLOADED: AtomicBool = AtomicBool::new(false);
+    /// The page is busy with something that must not be cut off (`hold`).
+    static HELD: AtomicBool = AtomicBool::new(false);
+    /// Held while the window goes away or comes back. Never taken on the main thread, which has to
+    /// create and destroy the window meanwhile.
+    static GATE: Mutex<()> = Mutex::new(());
+    /// Where the window was, for the next one.
+    static PLACEMENT: Mutex<Option<WINDOWPLACEMENT>> = Mutex::new(None);
 
     /// Whether closing only hides the window. The tray icon decides: without it there would be no way back.
     pub fn is_on(app: &AppHandle) -> bool {
@@ -50,13 +74,13 @@ mod platform {
             .menu(&menu)
             .show_menu_on_left_click(false)
             .on_menu_event(|app, event| match event.id().as_ref() {
-                "open" => open(app),
+                "open" => open_from_tray(app),
                 "quit" => app.exit(0),
                 _ => {}
             })
             .on_tray_icon_event(|tray, event| {
                 if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                    open(tray.app_handle());
+                    open_from_tray(tray.app_handle());
                 }
             });
         if let Some(icon) = app.default_window_icon() {
@@ -70,9 +94,108 @@ mod platform {
         app.get_webview_window("main")?.hwnd().ok()
     }
 
-    fn open(app: &AppHandle) {
-        if let Some(window) = main_window(app) {
-            crate::instance::to_front(window);
+    fn open_from_tray(app: &AppHandle) {
+        let app = app.clone();
+        std::thread::spawn(move || open(&app));
+    }
+
+    /// Brings the window to the front, and back first when it is gone. Not for the main thread.
+    pub fn open(app: &AppHandle) {
+        let _gate = GATE.lock().unwrap_or_else(|e| e.into_inner());
+        if main_window(app).is_none() {
+            load(app, "opened");
+        }
+        let Some(window) = main_window(app) else { return };
+        let maximized = PLACEMENT.lock().unwrap_or_else(|e| e.into_inner()).take().is_some_and(|p| p.showCmd == SW_SHOWMAXIMIZED.0 as u32);
+        if maximized {
+            // SAFETY: a plain call; a window that is gone makes it fail.
+            let _ = unsafe { ShowWindow(window, SW_SHOWMAXIMIZED) };
+        }
+        crate::instance::to_front(window);
+    }
+
+    pub fn is_unloaded() -> bool {
+        UNLOADED.load(Ordering::Acquire)
+    }
+
+    /// Keeps the page while an update downloads.
+    pub fn hold(on: bool) {
+        HELD.store(on, Ordering::Relaxed);
+    }
+
+    /// Creates the window again, unseen and at its old place.
+    fn load(app: &AppHandle, why: &str) {
+        let started = Instant::now();
+        let Some(config) = app.config().app.windows.first() else { return };
+        let built = WebviewWindowBuilder::from_config(app, config).and_then(|window| window.visible(false).focused(false).build());
+        let window = match built.and_then(|window| window.hwnd()) {
+            Ok(window) => window,
+            Err(error) => return log_line(format_args!("[app] window back -> {error}")),
+        };
+        UNLOADED.store(false, Ordering::Release);
+        if let Some(mut placement) = *PLACEMENT.lock().unwrap_or_else(|e| e.into_inner()) {
+            placement.showCmd = SW_HIDE.0 as u32;
+            // SAFETY: the placement came from GetWindowPlacement.
+            let _ = unsafe { SetWindowPlacement(window, &placement) };
+        }
+        log_line(format_args!("[app] window back, {why} ({} ms)", started.elapsed().as_millis()));
+    }
+
+    fn unload(app: &AppHandle, overlay: &AutoOverlay) {
+        let _gate = GATE.lock().unwrap_or_else(|e| e.into_inner());
+        let (Some(window), Some(handle)) = (app.get_webview_window("main"), main_window(app)) else { return };
+        let mut placement = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+        // SAFETY: the length is set; a window that is gone makes the calls fail.
+        let known = unsafe {
+            if IsWindowVisible(handle).as_bool() {
+                return;
+            }
+            GetWindowPlacement(handle, &mut placement).is_ok()
+        };
+        if !overlay.unload(app) {
+            return;
+        }
+        *PLACEMENT.lock().unwrap_or_else(|e| e.into_inner()) = known.then_some(placement);
+        UNLOADED.store(true, Ordering::Release);
+        let result = window.destroy();
+        // It goes away on the main thread; until then it could still be found and brought to the front.
+        let since = Instant::now();
+        while result.is_ok() && app.get_webview_window("main").is_some() && since.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let gone = app.get_webview_window("main").is_none();
+        UNLOADED.store(gone, Ordering::Release);
+        log_line(format_args!("[app] window unloaded in the tray -> {}", if gone { "ok" } else { "still there" }));
+    }
+
+    /// Runs for the whole session: unloads the window once it is not needed, and has it ready while
+    /// Deadlock runs.
+    pub async fn follow(app: AppHandle, game: Arc<RwLock<GameState>>, overlay: Arc<AutoOverlay>) {
+        let mut idle_since: Option<Instant> = None;
+        loop {
+            tokio::time::sleep(LOOK_EVERY).await;
+            let game_runs = game.read().await.phase != GamePhase::NotRunning;
+            // SAFETY: a plain call; a window that is gone makes it fail.
+            let visible = main_window(&app).map(|window| unsafe { IsWindowVisible(window) }.as_bool());
+            let idle = visible == Some(false) && !game_runs && is_on(&app) && !HELD.load(Ordering::Relaxed);
+            if !idle {
+                idle_since = None;
+            }
+            let (app, overlay) = (app.clone(), overlay.clone());
+            let work = if visible.is_none() && is_unloaded() && game_runs {
+                tauri::async_runtime::spawn_blocking(move || {
+                    let _gate = GATE.lock().unwrap_or_else(|e| e.into_inner());
+                    if main_window(&app).is_none() {
+                        load(&app, "Deadlock runs");
+                    }
+                })
+            } else if idle && idle_since.get_or_insert_with(Instant::now).elapsed() >= KEEP_PAGE {
+                idle_since = None;
+                tauri::async_runtime::spawn_blocking(move || unload(&app, &overlay))
+            } else {
+                continue;
+            };
+            let _ = work.await;
         }
     }
 

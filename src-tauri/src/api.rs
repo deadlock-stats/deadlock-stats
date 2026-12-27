@@ -1,9 +1,11 @@
-//! Client for https://api.deadlock-api.com. Every response is cached in memory, uncached
+//! Client for https://api.deadlock-api.com. Every response is cached in memory, as the text it came
+//! in: parsed into a tree it would take several times the space, and the page parses it anyway. Uncached
 //! requests are limited to a few at a time, and a 429/503/504 with Retry-After blocks
 //! that path until the time is up instead of retrying.
 
 use reqwest::header::HeaderValue;
 use serde::Serialize;
+use serde_json::value::RawValue;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
@@ -50,7 +52,7 @@ impl std::fmt::Display for ApiError {
 struct CacheEntry {
     stored: Instant,
     ttl: Duration,
-    body: Arc<serde_json::Value>,
+    body: Arc<str>,
 }
 
 pub struct ApiClient {
@@ -142,7 +144,7 @@ impl ApiClient {
     }
 
     /// An answer kept from an earlier run: a finished match or statistics.
-    async fn kept_on_disk(&self, path: &str) -> Option<Arc<serde_json::Value>> {
+    async fn kept_on_disk(&self, path: &str) -> Option<Arc<str>> {
         let (match_dir, stat_dir, key) = (self.match_dir.clone(), self.stat_dir.clone(), path.to_string());
         let body = tokio::task::spawn_blocking(move || match crate::matchcache::match_id_of(&key) {
             Some(id) => crate::matchcache::load(&match_dir?, id),
@@ -151,7 +153,7 @@ impl ApiClient {
         })
         .await
         .ok()??;
-        let body = Arc::new(body);
+        let body: Arc<str> = body.into();
         self.cache.lock().await.insert(
             path.to_string(),
             CacheEntry {
@@ -175,8 +177,14 @@ impl ApiClient {
         request
     }
 
-    /// GET a JSON endpoint. Only `/v1/...` paths on the Deadlock API are allowed.
-    pub async fn get_json(&self, path_and_query: &str) -> Result<Arc<serde_json::Value>, ApiError> {
+    /// GETs a JSON endpoint, parsed.
+    pub async fn get_json(&self, path_and_query: &str) -> Result<serde_json::Value, ApiError> {
+        let text = self.get_text(path_and_query).await?;
+        serde_json::from_str(&text).map_err(|error| ApiError::new(format!("invalid JSON: {error}")))
+    }
+
+    /// GETs a JSON endpoint as text. Only `/v1/...` paths on the Deadlock API are allowed.
+    pub async fn get_text(&self, path_and_query: &str) -> Result<Arc<str>, ApiError> {
         check_path(path_and_query)?;
         if let Some(body) = self.cached(path_and_query).await {
             return Ok(body);
@@ -191,15 +199,15 @@ impl ApiClient {
         // Another caller may have filled the cache, or got the path blocked, meanwhile.
         let result = match self.cached(path_and_query).await {
             Some(body) => Ok(body),
-            None => self.get_json_fresh(path_and_query, path_and_query).await,
+            None => self.get_fresh(path_and_query, path_and_query).await,
         };
         self.in_flight.lock().await.remove(path_and_query);
         result
     }
 
     /// GETs `path_and_query` past the cache and stores the answer under `store_as`, so
-    /// later `get_json(store_as)` calls see it. For `force_refetch`-style requests.
-    pub async fn get_json_fresh(&self, path_and_query: &str, store_as: &str) -> Result<Arc<serde_json::Value>, ApiError> {
+    /// later `get_text(store_as)` calls see it. For `force_refetch`-style requests.
+    pub async fn get_fresh(&self, path_and_query: &str, store_as: &str) -> Result<Arc<str>, ApiError> {
         check_path(path_and_query)?;
         self.check_blocked(path_and_query).await?;
         let _permit = self.lane(path_and_query).acquire().await.map_err(|_| ApiError::new("client closed"))?;
@@ -210,7 +218,7 @@ impl ApiClient {
         if path.starts_with("/v1/analytics/") { &self.stats_lane } else { &self.other_lane }
     }
 
-    async fn fetch_and_store(&self, path_and_query: &str, store_as: &str) -> Result<Arc<serde_json::Value>, ApiError> {
+    async fn fetch_and_store(&self, path_and_query: &str, store_as: &str) -> Result<Arc<str>, ApiError> {
         let started = Instant::now();
         let response = self
             .request(path_and_query)
@@ -231,18 +239,21 @@ impl ApiClient {
             return Err(self.fail(key, response, DEFAULT_BLOCK).await);
         }
 
-        let body: serde_json::Value = response
-            .json()
-            .await
-            .map_err(|error| ApiError::new(format!("invalid JSON: {error}")))?;
-        let body = match (self.match_dir.clone(), crate::matchcache::match_id_of(store_as)) {
+        let invalid = |error: serde_json::Error| ApiError::new(format!("invalid JSON: {error}"));
+        let text = response.text().await.map_err(|error| ApiError::new(format!("network: {error}")))?;
+        let body: Arc<str> = match (self.match_dir.clone(), crate::matchcache::match_id_of(store_as)) {
             (Some(dir), Some(id)) => {
-                let trimmed = crate::matchcache::trim(&body);
+                let full: serde_json::Value = serde_json::from_str(&text).map_err(invalid)?;
+                let trimmed: Arc<str> = crate::matchcache::trim(&full).to_string().into();
                 let saved = trimmed.clone();
                 tauri::async_runtime::spawn_blocking(move || crate::matchcache::store(&dir, id, &saved));
-                Arc::new(trimmed)
+                trimmed
             }
-            _ => Arc::new(body),
+            _ => {
+                // Checks the text without building anything from it.
+                serde_json::from_str::<&RawValue>(&text).map_err(invalid)?;
+                text.into()
+            }
         };
         if let Some(dir) = self.stat_dir.clone().filter(|_| crate::statcache::applies(store_as)) {
             let (key, saved) = (store_as.to_string(), body.clone());
@@ -278,7 +289,7 @@ impl ApiClient {
         }
     }
 
-    async fn cached(&self, key: &str) -> Option<Arc<serde_json::Value>> {
+    async fn cached(&self, key: &str) -> Option<Arc<str>> {
         let cache = self.cache.lock().await;
         let entry = cache.get(key)?;
         (entry.stored.elapsed() < entry.ttl).then(|| entry.body.clone())
@@ -410,7 +421,7 @@ mod tests {
     #[tokio::test]
     async fn rejects_paths_outside_the_api() {
         let client = ApiClient::from_env();
-        assert!(client.get_json("https://evil.example/v1/x").await.is_err());
-        assert!(client.get_json("/v2/patches").await.is_err());
+        assert!(client.get_text("https://evil.example/v1/x").await.is_err());
+        assert!(client.get_text("/v2/patches").await.is_err());
     }
 }

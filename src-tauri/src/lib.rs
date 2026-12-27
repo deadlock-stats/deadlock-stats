@@ -85,8 +85,9 @@ pub struct AppState {
 }
 
 #[tauri::command]
-async fn api_get(state: State<'_, AppState>, path: String) -> Result<Arc<serde_json::Value>, ApiError> {
-    state.api.get_json(&path).await
+async fn api_get(state: State<'_, AppState>, path: String) -> Result<tauri::ipc::Response, ApiError> {
+    let text = state.api.get_text(&path).await?;
+    Ok(tauri::ipc::Response::new(text.to_string()))
 }
 
 #[tauri::command]
@@ -165,10 +166,10 @@ async fn refresh_profile(state: State<'_, AppState>, account_id: u32) -> Result<
     let mates = format!("/v1/players/{account_id}/mate-stats");
     let steam_refresh = format!("{steam}&refresh=true");
     let (a, b, c, d) = tokio::join!(
-        api.get_json_fresh(&steam_refresh, &steam),
-        api.get_json_fresh(&rank, &rank),
-        api.get_json_fresh(&heroes, &heroes),
-        api.get_json_fresh(&mates, &mates),
+        api.get_fresh(&steam_refresh, &steam),
+        api.get_fresh(&rank, &rank),
+        api.get_fresh(&heroes, &heroes),
+        api.get_fresh(&mates, &mates),
     );
     if let Some(error) = [&a, &b, &c, &d].into_iter().find_map(|r| r.as_ref().err()) {
         // Offline: nothing was asked of Steam, so the next try need not wait.
@@ -191,7 +192,7 @@ async fn refresh_profile(state: State<'_, AppState>, account_id: u32) -> Result<
     };
     let synced = wait.is_none();
     let fetch = if synced { format!("{history}?force_refetch=true") } else { history.clone() };
-    if let Err(error) = state.api.get_json_fresh(&fetch, &history).await {
+    if let Err(error) = state.api.get_fresh(&fetch, &history).await {
         if synced && error.status.is_none() {
             *state.last_force_refetch.lock().await = None;
         }
@@ -605,6 +606,15 @@ async fn set_background(app: AppHandle, state: State<'_, AppState>, enabled: boo
     Ok(settings_view(&state))
 }
 
+/// The page asks to stay loaded, also behind a closed window, while it downloads an update.
+#[tauri::command]
+fn hold_page(on: bool) {
+    #[cfg(windows)]
+    background::hold(on);
+    #[cfg(not(windows))]
+    let _ = on;
+}
+
 #[tauri::command]
 async fn set_show_live(state: State<'_, AppState>, enabled: bool) -> Result<SettingsView, String> {
     settings::update(&state.config_dir, |s| s.show_live = Some(enabled))?;
@@ -809,10 +819,9 @@ pub fn run() {
         })
         .setup(move |app| {
             #[cfg(windows)]
-            if let Some(Ok(window)) = app.get_webview_window("main").map(|w| w.hwnd()) {
-                // The number, because a window handle may not move to another thread.
-                let window = window.0 as isize;
-                running.listen(move || instance::to_front(windows::Win32::Foundation::HWND(window as _)))?;
+            {
+                let handle = app.handle().clone();
+                running.listen(move || background::open(&handle))?;
             }
             let config_dir = app.path().app_config_dir()?;
             // Before anything else creates the folder.
@@ -1004,6 +1013,8 @@ pub fn run() {
             ));
 
             tauri::async_runtime::spawn(auto_overlay.clone().follow(app.handle().clone()));
+            #[cfg(windows)]
+            tauri::async_runtime::spawn(background::follow(app.handle().clone(), game_state.clone(), auto_overlay.clone()));
 
             let roster_handle = app.handle().clone();
             tauri::async_runtime::spawn(roster::track(roster.clone(), api.clone(), game_state.clone(), move |live| {
@@ -1056,6 +1067,7 @@ pub fn run() {
             set_report_matches,
             set_auto_update,
             set_background,
+            hold_page,
             set_show_live,
             begin_auto_update,
             set_autostart,
@@ -1094,6 +1106,11 @@ pub fn run() {
                 api.prevent_close();
                 background::hide(app);
             }
+            #[cfg(windows)]
+            tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == "main" && background::is_unloaded() => {}
+            // The last window is gone, but the app goes on in the tray. Quit comes with a code.
+            #[cfg(windows)]
+            tauri::RunEvent::ExitRequested { code: None, api, .. } if background::is_unloaded() => api.prevent_exit(),
             // The overlay's window would keep the app running unseen, and recording.
             tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == "main" => app.exit(0),
             tauri::RunEvent::Exit => {
