@@ -4,6 +4,7 @@ import type { Hero } from "./api";
 import { useHeroById, useHeroes } from "./assets";
 import { useHeroStats, type Filters } from "./filters";
 import { wilsonLower } from "./format";
+import { loadingError } from "./retry";
 
 /** Hero tiers by the lower bound of the win rate. */
 export const HERO_TIERS: { id: TierId; min: number; hint: string }[] = [
@@ -37,5 +38,5 @@ export function useHeroRows(filters: Filters): { rows: HeroRow[]; isPending: boo
       })
       .sort((a, b) => b.score - a.score);
   }, [stats.data, heroById]);
-  return { rows, isPending: stats.isPending || heroes.isPending, error: stats.error ?? heroes.error };
+  return { rows, isPending: stats.isPending || heroes.isPending, error: loadingError(stats, heroes) };
 }

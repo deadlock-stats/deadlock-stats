@@ -34,7 +34,7 @@
 "use strict";
 
 var TAG = "[DeadlockStats]";
-var VERSION = "30";
+var VERSION = "31";
 var AUTO = true;                      // buildmod.rs packs false here when automatic loading is off
 var RETRY_S = [2];                    // pause after the 1st, 2nd, ... failed automatic try; the last repeats
 var AUTO_TICK_S = 0.1;
@@ -210,7 +210,6 @@ function watchClock() {
         teamDone = false;
         playersDone = false;
         playersNoted = false;
-        namesNoted = false;
         found = {};
         soulsEntry = null;
         boardEntries = [];
@@ -662,7 +661,6 @@ var lastPlayers = "";
 var lastPlayersAt = 0;
 var playersDone = false;              // every player of the match is known
 var playersNoted = false;
-var namesNoted = false;
 
 function watchPlayers() {
     var clock = gameSeconds();
@@ -684,14 +682,6 @@ function watchPlayers() {
     var everyone = total >= 8 && tokens.length >= total;
     // Heroes that are still missing after two minutes will not come any more.
     playersDone = everyone && (withHero === total || clock > 120);
-    if (!namesNoted && everyone && withHero < total && clock <= 0) {
-        // Counts only: which half is missing while the match still loads.
-        namesNoted = true;
-        msg("probe intro names " + both.filter(function (p) { return p.named; }).length +
-            " topbar " + Object.keys(heroes).length +
-            " badges " + Object.keys(heroes).filter(function (k) { return heroes[k]; }).length +
-            " texts " + shown.map(heroOf).filter(Boolean).length + " clock=" + clock);
-    }
     if (!playersNoted && everyone && (withHero === total || clock > 20)) {
         playersNoted = true;
         // Counts only, for the app's log file: how well the two places could be joined.
@@ -764,7 +754,6 @@ var soulsAt = 0;
 
 function findSouls() {
     soulsEntry = soulsLabel = null;
-    scoreLabels = [];
     teamHolders().forEach(function (holder) {
         shownPlayers(holder).forEach(function (player) {
             if (!player.BHasClass("LocalPlayer")) return;
@@ -772,7 +761,6 @@ function findSouls() {
             if (!label) return;
             soulsEntry = player;
             soulsLabel = label;
-            scoreLabels = ["kills", "deaths", "assists"].map(function (name) { return player.FindChildrenWithClassTraverse(name)[0]; });
         });
     });
 }
@@ -784,22 +772,6 @@ function watchSouls() {
     if (!soulsLabel) return;
     var text = String(soulsLabel.text || "").replace(/<[^>]*>/g, "").replace(/\s+/g, "");
     if (/\d/.test(text)) msg("souls " + lastClock + " " + text);
-    watchScore();
-}
-
-// Kills, deaths and assists of the same entry, logged when they change; they mark the moments in a
-// recording. Up to five seconds late, which the lead-in before a marker covers.
-var scoreLabels = [];
-var lastScore = "";
-var lastScoreClock = 0;
-
-function watchScore() {
-    if (scoreLabels.length !== 3 || !scoreLabels.every(function (l) { return l && l.IsValid(); })) return;
-    var score = scoreLabels.map(function (l) { return String(l.text || "").trim(); }).join("/");
-    if (!/^\d+\/\d+\/\d+$/.test(score) || (score === lastScore && lastClock >= lastScoreClock)) return;
-    lastScore = score;
-    lastScoreClock = lastClock;
-    msg("kda " + lastClock + " " + score);
 }
 
 // ---------------------------------------------------------------- everyone's values
@@ -892,7 +864,6 @@ function watchResult(now) {
     if (end !== lastEnd) {
         lastEnd = end;
         resultSentAt = 0;
-        msg("probe end screen " + end + " at " + lastClock);
     }
     if (!winner || !own || now - resultSentAt < RESULT_REPEAT_MS) return;
     resultSentAt = now;

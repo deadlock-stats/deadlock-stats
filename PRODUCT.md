@@ -30,7 +30,7 @@ Deadlock Stats shows public Deadlock statistics where they help a decision: the 
 ## Operating Context
 
 - The game is detected from `console.log` (requires the launch option `-condebug`): main menu, queue, match intro, in match, post match.
-- The roster arrives from the live broadcast some seconds after the match starts; until then the Live page waits.
+- With the in-game mod the roster comes from the game's HUD while the match loads. Without it, it arrives from the live broadcast some time after the match starts; until then the Live page waits.
 - The overlay only sits above the game in borderless windowed mode.
 - In-game flow for builds: shop (B) → Browse builds → Create new build → paste → save. With the build loader: the shop's "Load Deadlock Stats build" button, or nothing at all, since it loads the build once per match on its own.
 - Data comes from deadlock-api.com, a community API that is not from Valve. It has rate limits (6 live lookups per hour per IP without a key) and picks up matches with up to a day of delay.

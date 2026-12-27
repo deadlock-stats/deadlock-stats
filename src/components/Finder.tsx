@@ -49,7 +49,6 @@ export function Finder({ onHero, onItem, onPlayer }: { onHero: (id: number) => v
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const close = useCallback(() => setOpen(false), []);
-  useDismiss(box, open, close);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -108,6 +107,7 @@ export function Finder({ onHero, onItem, onPlayer }: { onHero: (id: number) => v
   }
   const active = Math.min(at, hits.length - 1);
   const shown = open && typed !== "";
+  useDismiss(box, shown, close);
 
   useEffect(() => {
     if (shown) box.current?.querySelector(`#finder-${active}`)?.scrollIntoView({ block: "nearest" });
@@ -123,8 +123,8 @@ export function Finder({ onHero, onItem, onPlayer }: { onHero: (id: number) => v
       if (shown) hits[active]?.go();
       else setOpen(true);
     } else if (e.key === "Escape") {
-      if (shown) setOpen(false);
-      else input.current?.blur();
+      e.stopPropagation();
+      input.current?.blur();
     }
   };
 

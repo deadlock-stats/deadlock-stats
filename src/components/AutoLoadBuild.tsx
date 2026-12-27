@@ -11,10 +11,11 @@ import { useGameBuildCode } from "./RecommendedBuild";
 const TEAM_WAIT_MS = 90_000;
 
 /**
- * Hands the live build to the build loader mod: in a match the Rust side keeps it once the
- * enemy team is known (the mod reads it from the game's top bar at match start; without it the
- * live broadcast names it later, or the build goes out without counters after TEAM_WAIT_MS), and puts it on the clipboard for a moment when the mod asks for it
- * (see `autoload.rs`). The Rust side also keeps which items it was, for the match details.
+ * Hands the live build to the build loader mod: in a match the Rust side keeps it once the enemy
+ * team is known (the mod reads it from the game's top bar at match start; without it the live
+ * broadcast names it later, or the build goes out without counters after TEAM_WAIT_MS), and puts it
+ * on the clipboard for a moment when the mod asks for it (see `autoload.rs`). The Rust side also
+ * keeps which items it was, for the match details.
  * Renders nothing.
  */
 export function AutoLoadBuild({ game }: { game: GameState | null }) {
@@ -38,12 +39,16 @@ function MatchBuild({ teamComplete, ...build }: BuildProps & { teamComplete: boo
 }
 
 function Offer({ matchId, heroId, enemyIds }: BuildProps) {
-  const { build, code, countersPending } = useGameBuildCode(heroId, enemyIds, defaultFilters);
-  const sent = useRef(false);
+  const { build, code, countersPending, countersError } = useGameBuildCode(heroId, enemyIds, defaultFilters);
+  const sent = useRef<"no" | "without counters" | "whole">("no");
 
   useEffect(() => {
-    if (!build || !code || countersPending || sent.current) return;
-    sent.current = true;
+    if (!build || !code || countersPending) return;
+    // Counters that failed to load are asked for again; once they are there, the whole build replaces this one.
+    const now = countersError ? "without counters" : "whole";
+    const before = sent.current;
+    if (before === "whole" || before === now) return;
+    sent.current = now;
     const record: Omit<RecommendedBuildRecord, "accountId" | "loaded"> = {
       matchId,
       heroId,
@@ -51,9 +56,9 @@ function Offer({ matchId, heroId, enemyIds }: BuildProps) {
       sections: BUILD_SECTIONS.map(({ id }) => ({ id, items: build[id].map((e) => e.item.id) })),
     };
     call("offer_live_build", { text: code, build: record }).catch(() => {
-      sent.current = false;
+      sent.current = before;
     });
-  }, [build, code, countersPending, matchId, heroId, enemyIds]);
+  }, [build, code, countersPending, countersError, matchId, heroId, enemyIds]);
 
   return null;
 }

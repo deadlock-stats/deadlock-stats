@@ -10,6 +10,7 @@ import { REGULAR_MODE } from "./replay";
 import { MIN_CURVE_SAMPLES, rankCurve } from "./souls";
 import { LANE_END_S } from "./phases";
 import { readMatch, type Benchmark, type MatchReadings, type Snapshot, type StrengthMatch } from "./strengths";
+import { loadingError } from "./retry";
 
 const DAY_S = 24 * 60 * 60;
 const HOUR_MS = 60 * 60 * 1000;
@@ -179,7 +180,7 @@ export function useHeroCurve(heroId: number | null, tier: number | null, enabled
 export function useSoulsCurve(tier: number | null, enabled = true) {
   const curve = usePerformanceCurve(tier, enabled);
   const data = useMemo(() => rankCurve(curve.data ?? []), [curve.data]);
-  return { data, error: curve.error, isPending: curve.isPending };
+  return { data, error: loadingError(curve), isPending: curve.isPending };
 }
 
 /** The usual totals at each snapshot at a rank, all heroes together. */
@@ -194,7 +195,7 @@ export function useRankSnapshots(tier: number | null, enabled = true) {
       ),
     [curve.data],
   );
-  return { data, error: curve.error, isPending: curve.isPending };
+  return { data, error: loadingError(curve), isPending: curve.isPending };
 }
 
 /** What is usual at a rank on the given heroes. */
@@ -234,7 +235,7 @@ function useBenchmark(heroIds: number[], tier: number | null) {
         : null,
     };
   }, [heroes.data, curve.data]);
-  return { data, error: heroes.error ?? curve.error, isPending: heroes.isPending || curve.isPending };
+  return { data, error: loadingError(heroes, curve), isPending: heroes.isPending || curve.isPending };
 }
 
 /** `matches` belong to `readings`, one by one. */
@@ -255,7 +256,7 @@ export function useReadings(accountId: number, mode: ModeFilter, tier: number | 
       : [];
     return { readings: both.map((x) => x.reading), read: both.map((x) => x.match) };
   }, [matches.data, bench.data]);
-  const error = matches.error ?? bench.error;
+  const error = loadingError(matches) ?? bench.error;
   const empty = matches.data?.length === 0;
   return { readings, matches: read, error, pending: mode.id !== "brawl" && !error && !empty && (matches.isPending || bench.isPending) };
 }

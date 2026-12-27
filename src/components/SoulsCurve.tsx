@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { ModeFilter } from "../lib/profileStats";
 import { ownCurve, signedSouls, shortSouls, soulsAt } from "../lib/souls";
 import { useSoulsCurve, useStatMatches } from "../lib/strengthsData";
+import { loadingError } from "../lib/retry";
 import { Empty, ErrorNote, Panel, Skeleton } from "./ui";
 
 const W = 420;
@@ -36,7 +37,7 @@ export function SoulsCurve({
 
   let body: React.ReactNode;
   const last = points[points.length - 1];
-  const error = matches.error ?? curve.error;
+  const error = loadingError(matches) ?? curve.error;
   if (error) body = <ErrorNote error={error} prefix="Souls could not be loaded. " />;
   else if (matches.isPending || curve.isPending) body = <Skeleton rows={4} height={36} />;
   else if (!curve.data.length) body = <Empty>Too few matches at this rank.</Empty>;

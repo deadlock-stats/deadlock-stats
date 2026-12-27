@@ -466,7 +466,7 @@ export function RecordingPlayer({
             ))}
           </div>
         )}
-        {notThereYet ? <p className="small muted">{NOT_THERE_YET}</p> : meta.error ? <ErrorNote error={meta.error} /> : null}
+        {notThereYet ? <p className="small muted">{NOT_THERE_YET}</p> : meta.isLoadingError ? <ErrorNote error={meta.error} /> : null}
         {all.length === 0 && !meta.isFetching && !notThereYet && <p className="small muted">Nothing marked. Press M while watching.</p>}
         {video.matchId == null && picker}
       </div>

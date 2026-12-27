@@ -4,6 +4,7 @@ import { useHeroById } from "../lib/assets";
 import { rankCounterPicks, type CounterPick, type Pairing } from "../lib/counterPick";
 import { useCounters, useHeroStats, useSynergies, type Filters } from "../lib/filters";
 import { count, percent } from "../lib/format";
+import { loadingError } from "../lib/retry";
 import type { Teams } from "./TeamPicker";
 import { Delta, Empty, ErrorNote, HeroIcon, Icon, Panel, Sample, Skeleton, WinRate } from "./ui";
 
@@ -36,7 +37,7 @@ export function BestPicks({
     [enemyIds, allyIds, stats.data, counters.data, synergies.data, heroById],
   );
   const pending = stats.isPending || counters.isPending || (allyIds.length > 0 && synergies.isPending);
-  const error = stats.error ?? counters.error ?? (allyIds.length > 0 ? synergies.error : null);
+  const error = loadingError(stats, counters, ...(allyIds.length > 0 ? [synergies] : []));
   const shown = all ? picks : picks.slice(0, TOP);
 
   if (error) return <ErrorNote error={error} prefix="Matchups could not be loaded. " />;

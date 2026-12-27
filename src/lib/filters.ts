@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { apiGet, counterRowSchema, heroStatsRowSchema, query, synergyRowSchema } from "./api";
+import { retryLater } from "./retry";
 
 const DAY = 24 * 3600;
 
@@ -27,6 +28,7 @@ export function useHeroStats(filters: Filters) {
   return useQuery({
     queryKey: ["hero-stats", filters],
     queryFn: () => apiGet(`/v1/analytics/hero-stats${query(filterParams(filters))}`, z.array(heroStatsRowSchema)),
+    refetchInterval: retryLater,
   });
 }
 

@@ -17,6 +17,7 @@ import { compact, count, percent } from "../lib/format";
 import { useHeroRows } from "../lib/heroRows";
 import { useMatchHistory, usePlayerHeroStats } from "../lib/live";
 import { MODES } from "../lib/profileStats";
+import { loadingError } from "../lib/retry";
 
 const TABS = [
   { id: "build", label: "Build" },
@@ -105,7 +106,7 @@ export function HeroPage({ heroId, teams, onTeams, filters, onFilters, ownAccoun
       {tab === "players" && hero && <PlayerBuildsTab hero={hero} enemyIds={enemyIds} filters={filters} />}
       {tab === "matchups" && <MatchupsTab heroId={heroId} filters={filters} heroById={heroById} />}
       {tab === "you" && ownAccountId != null && (
-        <OwnTab heroId={heroId} accountId={ownAccountId} stats={own} pending={ownStats.isPending} error={ownStats.error} heroById={heroById} onOpen={setOpenMatch} />
+        <OwnTab heroId={heroId} accountId={ownAccountId} stats={own} pending={ownStats.isPending} error={loadingError(ownStats)} heroById={heroById} onOpen={setOpenMatch} />
       )}
     </>
   );
@@ -201,11 +202,11 @@ function MatchupsTab({ heroId, filters, heroById }: Pick<TabProps, "heroId" | "f
         .sort((a, b) => b.rate - a.rate),
     [synergies.data, heroId, heroById],
   );
-  const list = (title: string, pairs: Pair[], state: { isPending: boolean; error: Error | null }) => (
+  const list = (title: string, pairs: Pair[], state: { isPending: boolean; isLoadingError: boolean; error: Error | null }) => (
     <Panel title={title} flush>
       {state.isPending ? (
         <Skeleton rows={PAIRS} height={26} />
-      ) : state.error ? (
+      ) : state.isLoadingError ? (
         <ErrorNote error={state.error} prefix="Matchups could not be loaded. " />
       ) : pairs.length === 0 ? (
         <Empty>Not enough matches. Widen the filters.</Empty>
@@ -261,7 +262,7 @@ function OwnTab({
       {stats ? <HeroFocus stats={stats} /> : <Skeleton rows={2} height={40} />}
       {history.isPending ? (
         <Skeleton rows={6} height={30} />
-      ) : history.error ? (
+      ) : history.isLoadingError ? (
         <ErrorNote error={history.error} prefix="Match history could not be loaded. " />
       ) : (
         <MatchTable rows={matches} heroById={heroById} oneHero onOpen={onOpen} />

@@ -9,6 +9,7 @@ import { itemStats } from "../lib/builds";
 import { totalsBy } from "../lib/buildSelection";
 import { filterParams, useHeroStats, type Filters } from "../lib/filters";
 import { compact, count, percent, signedPoints, wilsonLower } from "../lib/format";
+import { loadingError } from "../lib/retry";
 
 const SLOTS = [
   { id: "all", label: "All" },
@@ -97,7 +98,7 @@ function useItemTable(filters: Filters) {
   return {
     rows,
     isPending: items.isPending || stats.isPending,
-    error: items.error ?? stats.error,
+    error: loadingError(items, stats),
   };
 }
 
@@ -351,7 +352,7 @@ function ItemDetail({ row, filters, heroById }: { row: ItemRow; filters: Filters
       <Panel title="Heroes">
         {byHero.isPending ? (
           <Skeleton rows={6} height={26} />
-        ) : byHero.error ? (
+        ) : byHero.isLoadingError ? (
           <ErrorNote error={byHero.error} prefix="Hero split could not be loaded. " />
         ) : heroRows.length === 0 ? (
           <Empty>Not enough buys.</Empty>

@@ -450,6 +450,11 @@ fn run(path: &Path, options: &Options, window: HWND, process_id: u32, stop: &Ato
         if !in_front {
             summary.paused_s += (next - slot) as f64 / f64::from(options.fps);
         }
+        // The game went to another monitor: this one shows the desktop now. The next recording starts over there.
+        // SAFETY: works for any value.
+        if in_front && unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) } != monitor && game_area(window, place).is_none() {
+            break Ok(());
+        }
         if checked.elapsed() > Duration::from_secs(1) {
             checked = Instant::now();
             // SAFETY: works for any value.

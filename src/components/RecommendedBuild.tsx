@@ -194,7 +194,7 @@ export function toGameBuild(
  */
 export function useGameBuildCode(heroId: number, enemyIds: number[], filters: Filters) {
   const heroById = useHeroById();
-  const { build, countersPending } = useRecommendedBuild(heroId, enemyIds, filters);
+  const { build, countersPending, countersError } = useRecommendedBuild(heroId, enemyIds, filters);
   const abilities = useAbilityOrder(heroId, filters);
   const imbue = useImbueTargets(heroId, filters);
   const hero = heroById.get(heroId);
@@ -203,7 +203,7 @@ export function useGameBuildCode(heroId: number, enemyIds: number[], filters: Fi
     () => (ready ? buildCode(toGameBuild(build, hero, enemyIds, heroById, abilities.order, imbue.targets)) : null),
     [ready, build, hero, enemyIds, heroById, abilities.order, imbue.targets],
   );
-  return { build, code, countersPending };
+  return { build, code, countersPending, countersError };
 }
 
 /** Copies the build in the format of the game's own "paste build" button. */

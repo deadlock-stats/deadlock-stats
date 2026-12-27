@@ -327,7 +327,6 @@ export function RosterView({ game, live, onOpenProfile, compact, enemiesFirst }:
     );
   };
 
-  /** One line per player for the overlay; what does not fit is in the tooltip. */
   const anyRank = views.some((p) => p.badge);
   /** A bracket joins the rows of a party: there is no room for its tag. */
   const partyEdge = (p: PlayerView) => {
@@ -335,6 +334,7 @@ export function RosterView({ game, live, onOpenProfile, compact, enemiesFirst }:
     if (!members) return "";
     return ` party${members[0] === p.accountId ? " first" : ""}${members[members.length - 1] === p.accountId ? " last" : ""}`;
   };
+  /** One line per player for the overlay; what does not fit is in the tooltip. */
   const compactRow = (p: PlayerView) => {
     const hero = heroById.get(p.heroId);
     const games = p.onHero?.matches_played ?? 0;

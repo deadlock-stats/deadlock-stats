@@ -79,7 +79,7 @@ export function HeroGrid({
   heroes: Hero[];
   search: string;
   label: string;
-  stateOf: (id: number) => "" | "hero" | "enemy" | "ally";
+  stateOf: (id: number) => "" | "enemy" | "ally";
   onPick: (id: number) => void;
 }) {
   return (

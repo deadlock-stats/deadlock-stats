@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiCallError, apiGet, call, matchMetadataSchema, query, type Hero, type Item, type RecommendedBuildRecord } from "../lib/api";
-import { useGameState, useLocalMatches, useSteamProfiles } from "../lib/live";
+import { useLocalMatches, useOwnAccountId, useSteamProfiles } from "../lib/live";
 import { rankNameOf, shopItemIndex, useItems, useRanks } from "../lib/assets";
 import { BUILD_SECTIONS, PHASES } from "../lib/buildSelection";
 import { followedBuild, followedCount } from "../lib/followedBuild";
@@ -32,10 +32,6 @@ import { GradeText } from "./PlayerGrade";
 import { SoulsLead } from "./SoulsLead";
 import { AbilityIcon, ErrorNote, HeroIcon, Icon, ItemIcon, Panel, Skeleton } from "./ui";
 
-/**
- * One match: everyone's place, what went well and badly, the souls lead and the lanes; the replay on
- * the map; one player's numbers, purchases and deaths. The match itself is a single request.
- */
 type Tab = "match" | "replay" | "players";
 const TABS: [Tab, string][] = [
   ["match", "Match"],
@@ -43,6 +39,10 @@ const TABS: [Tab, string][] = [
   ["players", "Players"],
 ];
 
+/**
+ * One match: everyone's place, what went well and badly, the souls lead and the lanes; the replay on
+ * the map; one player's numbers, purchases and deaths. The match itself is a single request.
+ */
 export function MatchDetail({
   matchId,
   heroById,
@@ -91,7 +91,7 @@ export function MatchDetail({
   const profilePlayer = players.find((p) => p.account_id === highlight);
   const ownDeaths = profilePlayer ? deaths(profilePlayer, players) : [];
   const homeTeam = profilePlayer?.team === 1 ? 1 : 0;
-  const isMe = useGameState()?.localAccountId === highlight;
+  const isMe = useOwnAccountId() === highlight;
   const homeTitle = isMe ? "Your team" : `${nameOf.get(highlight) ?? "This player"}'s team`;
   const teamTitle = useCallback((team: number) => (team === homeTeam ? homeTitle : "Enemy team"), [homeTeam, homeTitle]);
   const homeLead = useMemo(() => (homeTeam === 0 ? lead : lead.map((p): LeadPoint => ({ ...p, souls: [p.souls[1], p.souls[0]], lead: -p.lead }))), [lead, homeTeam]);

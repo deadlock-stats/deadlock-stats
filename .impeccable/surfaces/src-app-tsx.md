@@ -7,7 +7,7 @@ related_targets: ["src/styles.css","src/pages/Overlay.tsx"]
 
 ## Scope
 
-Whole app: main window (Live, Profile, Builds, Meta, Settings) and the overlay window. Mode: Operate. Users glance during a match and read between matches (PRODUCT.md).
+Whole app: main window (Live, Profile, Heroes, Items, Leaderboard, Recordings, Settings) and the overlay window. Mode: Operate. Users glance during a match and read between matches (PRODUCT.md).
 
 ## Direction contract
 

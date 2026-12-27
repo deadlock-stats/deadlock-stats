@@ -624,7 +624,7 @@ fn explain_server_error(error: ApiError) -> ApiError {
         status: error.status,
         message: format!(
             "{NEVER_STARTED}. This happens for some matches on Valve's side, so the player list stays empty. \
-             Enemy heroes still show if the build loader mod is installed."
+             Enemy heroes still show if the in-game mod is installed."
         ),
         retry_after_s: None,
     }

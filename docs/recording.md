@@ -5,7 +5,7 @@ Built on 2026-12-23, after the research from 2026-12-22. It works without Overwo
 ## Fixed conditions
 
 - **Local only.** Recordings, clips and markers are saved on the user's computer and nowhere else. The app never uploads them.
-- **Off by default.** The user turns it on in the setup or in Settings.
+- **Off by default.** The user turns it on in Settings.
 - **Only Deadlock.** It records only while Deadlock is in the foreground.
 - **The game process stays untouched.** No memory reading, injection or hooking, also not for detecting events. The app knows the game's window handle and process id, which Windows hands to anyone, and opens no handle to the process (checked by listing the recorder's own handles).
 
@@ -13,7 +13,7 @@ Built on 2026-12-23, after the research from 2026-12-22. It works without Overwo
 
 | Part | Choice | Notes |
 | --- | --- | --- |
-| Start and end | Log state plus foreground window | Starts when a match has loaded and Deadlock is in front, ends 5 s after the match. Needs 5 GB of free space, and stops below 1 GB. |
+| Start and end | Log state plus foreground window | Starts when a match has loaded and Deadlock is in front, ends 5 s after the match. If the game moves to another monitor, a second recording starts there. Needs 5 GB of free space, and stops below 1 GB. |
 | Picture | DXGI desktop duplication | The monitor's image from Windows, cut to the game's window. While another window is in front, the last picture stays and the sound is silent. |
 | Video | Media Foundation, hardware H.264 | Scaled and encoded on the graphics card. No software fallback: it would cost the game too much. |
 | File | Fragmented MP4 while recording, finished in place afterwards | If the app or PC dies, the next start repairs the file. |

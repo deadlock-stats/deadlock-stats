@@ -10,16 +10,17 @@ import { RankGaps } from "./RankGaps";
 import { SoulsCurve } from "./SoulsCurve";
 import { RankSelect, StrengthsPanel, SUMMARY_MATCHES, WindowTabs, type WindowSize } from "./StrengthsPanel";
 import { StrengthsSummary } from "./StrengthsSummary";
+import { PillTabs } from "./SubjectHead";
 import { TrendStrip } from "./TrendStrip";
 import { Empty, ErrorNote, Panel, Skeleton } from "./ui";
 
 export type StrengthsTab = "summary" | "compare" | "phases";
 
 /** One question per tab: what now, how it changed, and when in a match. */
-const TABS: [StrengthsTab, string][] = [
-  ["summary", "Summary"],
-  ["compare", "Compare"],
-  ["phases", "Phases"],
+const TABS: { id: StrengthsTab; label: string }[] = [
+  { id: "summary", label: "Summary" },
+  { id: "compare", label: "Compare" },
+  { id: "phases", label: "Phases" },
 ];
 
 /** What stands in place of the scores: an error, the loading state or too few matches; null when they can be shown. */
@@ -73,13 +74,7 @@ export function StrengthsPage({ tab, onTab, accountId, isOwn, mode, state, own, 
   return (
     <>
       <div className="row between">
-        <div className="tabs" role="tablist" aria-label="Performance">
-          {TABS.map(([id, text]) => (
-            <button key={id} type="button" role="tab" className="tab" aria-selected={tab === id} onClick={() => onTab(id)}>
-              {text}
-            </button>
-          ))}
-        </div>
+        <PillTabs tabs={TABS} value={tab} onChange={onTab} label="Performance" />
         {!summary && (
           <div className="strengths-controls">
             <RankSelect tier={tier} onTier={onTier} ranks={ranks} />

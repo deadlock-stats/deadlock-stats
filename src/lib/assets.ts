@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { z } from "zod";
 import { apiGet, heroSchema, itemSchema, mapSchema, rankSchema, type Hero, type Item, type Rank } from "./api";
+import { retryLater } from "./retry";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -16,6 +17,7 @@ export function useHeroes() {
   return useQuery({
     queryKey: ["assets", "heroes"],
     queryFn: () => apiGet("/v1/assets/heroes?only_active=true", z.array(heroSchema)),
+    refetchInterval: retryLater,
     staleTime: DAY,
     select: playableHeroes,
   });
@@ -25,6 +27,7 @@ export function useItems() {
   return useQuery({
     queryKey: ["assets", "items"],
     queryFn: () => apiGet("/v1/assets/items", z.array(itemSchema)),
+    refetchInterval: retryLater,
     staleTime: DAY,
   });
 }

@@ -371,6 +371,7 @@ impl Recorder {
     fn record_one(&self, id: &str, file: &Path, settings: &RecordingSettings, (window, process_id): (isize, u32), stop: &AtomicBool, began: &OnceLock<Instant>) {
         let result = record(file, &settings.options(), window, process_id, stop, |at| {
             let _ = began.set(at);
+            *lock(&self.problem) = None;
             let _ = self.library.update(id, |v| v.started_at = now_ms() - at.elapsed().as_millis() as u64);
             crate::log_line(format_args!("[recording] started, {} fps, {} Mbit/s, sound: {:?}", settings.fps, settings.mbit, settings.sound));
             (self.changed)();

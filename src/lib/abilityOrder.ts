@@ -27,8 +27,6 @@ export type AbilityOrder = {
   maxOrder: Item[];
   /** Matches whose order follows every step that has data. */
   matches: number;
-  /** How many steps come from match data; the rest finish the abilities already started. */
-  dataSteps: number;
 };
 
 /** The hero's four abilities, in the order the game shows them. */
@@ -88,7 +86,6 @@ export function pickAbilityOrder(nodes: AbilityTreeNode[], abilities: Item[]): A
     matches = pick.matches;
   }
   if (steps.length === 0) return null;
-  const dataSteps = steps.length;
 
   // Too few games reach the last points: finish the abilities furthest along first.
   while (steps.length < ABILITY_POINTS) {
@@ -101,7 +98,7 @@ export function pickAbilityOrder(nodes: AbilityTreeNode[], abilities: Item[]): A
     steps.push({ ability: next, level: l, avgTimeS: null, pickShare: null });
   }
 
-  return { abilities, steps, maxOrder: maxOrder(abilities, steps, level), matches, dataSteps };
+  return { abilities, steps, maxOrder: maxOrder(abilities, steps, level), matches };
 }
 
 /** The order as the game's build format stores it: an unlock costs an unlock, upgrades 1, 2, 5 points. */

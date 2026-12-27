@@ -8,6 +8,10 @@
 - **Less memory:** closed to the tray, the app needs about 20 MB instead of 210 MB. The window comes back when you open it or start Deadlock. An open window needs less as well.
 - **Leaderboard:** when deadlock-api.com does not answer, the list you have stays on screen with its time, and the app tries again by itself.
 - **Clearer error:** a server that does not answer is no longer called "Too many requests".
+- **Loaded numbers stay:** when only a refresh fails, the page keeps what it has instead of showing an error.
+- **Counters in the in-game build:** if they could not be loaded, the app asks again and adds them, as long as the game has not loaded the build yet.
+- **Recording:** if Deadlock moves to another monitor, the recording goes on there as a second video. Before, it kept filming the old monitor.
+- **Smaller fixes:** Escape in the search or a menu no longer closes the match behind it. A missing player list says why.
 - **Uninstall:** Settings has a button that removes the app and the in-game mod, after asking. Your videos stay, and your settings unless you tick the box.
 - **Performance:** the Trend tab is gone. Summary now opens with the answer: better, worse or steady, with your grade and your rank over your last matches.
 - **Recordings:** a video that breaks, for example when leaving full screen, loads again and goes on from the same moment.

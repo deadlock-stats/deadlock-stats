@@ -1,4 +1,4 @@
-import { ApiCallError } from "./api";
+import { ApiCallError, type ApiError } from "./api.ts";
 
 // Kept, because making a formatter is slow and the tables format hundreds of numbers per render.
 const WHOLE = new Intl.NumberFormat("en-US");
@@ -62,5 +62,11 @@ export function errorText(error: unknown): string {
     const retry = error.retryAfterS ? ` (retry possible in ${error.retryAfterS} s)` : "";
     return `${prefix}${error.message}${retry}`;
   }
-  return error instanceof Error ? error.message : String(error);
+  if (error instanceof Error) return error.message;
+  return isApiError(error) ? errorText(new ApiCallError(error)) : String(error);
+}
+
+/** An error inside an event from the Rust side is a plain object. */
+function isApiError(error: unknown): error is ApiError {
+  return typeof error === "object" && error !== null && "message" in error && typeof error.message === "string";
 }

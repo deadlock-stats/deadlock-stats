@@ -441,7 +441,7 @@ function PlayerProfile({
             )}
             {history.isPending ? (
               <Skeleton rows={8} height={30} />
-            ) : history.error ? (
+            ) : history.isLoadingError ? (
               <ErrorNote error={history.error} prefix="Match history could not be loaded. " />
             ) : listed.length === 0 ? (
               <Empty>No stored matches.</Empty>
@@ -551,7 +551,7 @@ function PlayerProfile({
               <Panel flush>
                 {heroStats.isPending ? (
                   <Skeleton rows={8} height={30} />
-                ) : heroStats.error ? (
+                ) : heroStats.isLoadingError ? (
                   <ErrorNote error={heroStats.error} prefix="Hero stats could not be loaded. " />
                 ) : topHeroes.length === 0 ? (
                   <Empty>No hero stats yet.</Empty>

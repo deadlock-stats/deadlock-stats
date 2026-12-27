@@ -10,6 +10,14 @@ export function retryNow(failures: number, error: unknown): boolean {
   return status == null || (status >= 500 && !hasToWait(status));
 }
 
+/**
+ * The error to show for these queries: only of one that has no data. A refresh that failed keeps what
+ * was loaded before.
+ */
+export function loadingError(...queries: { isLoadingError: boolean; error: Error | null }[]): Error | null {
+  return queries.find((q) => q.isLoadingError)?.error ?? null;
+}
+
 /** For `refetchInterval`: how long to wait before a failed request is tried again, false when that would not help. */
 export function retryLater({ state }: { state: { error: Error | null } }): number | false {
   const { error } = state;

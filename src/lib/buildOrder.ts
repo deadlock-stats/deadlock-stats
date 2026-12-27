@@ -30,7 +30,7 @@ export function orderFromCurrencyChanges(
     steps.push({ ability, level: next, avgTimeS: null, pickShare: null });
   }
   if (steps.length === 0) return null;
-  return { abilities, steps, maxOrder: maxOrder(abilities, steps, level), matches: 0, dataSteps: steps.length };
+  return { abilities, steps, maxOrder: maxOrder(abilities, steps, level), matches: 0 };
 }
 
 /** Maxed abilities by when they were maxed, then the rest by how far they got. */

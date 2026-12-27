@@ -16,6 +16,7 @@ import { shopItemIndex, useHeroes, useItems } from "./assets";
 import { phaseBuild, PHASES, selectBuild, selectCounters, type PhaseBuild, type RecommendedBuild } from "./buildSelection";
 import { filterParams, sinceDays, useCounters, useHeroStats, useSynergies, type Filters } from "./filters";
 import { wilsonLower } from "./format";
+import { loadingError, retryLater } from "./retry";
 
 export function itemStats(params: Record<string, string | number | undefined>) {
   return apiGet(`/v1/analytics/item-stats${query(params)}`, z.array(itemStatsRowSchema));
@@ -40,6 +41,7 @@ export function usePhaseBuild(heroId: number | null, filters: Filters) {
           max_bought_at_s: phase.max,
           min_matches: 30,
         }),
+      refetchInterval: retryLater,
     })),
   });
 
@@ -51,8 +53,7 @@ export function usePhaseBuild(heroId: number | null, filters: Filters) {
   return {
     phases,
     isPending: heroId != null && (items.isPending || heroStats.isPending || results.some((r) => r.isPending)),
-    // Only what is missing: a refresh that failed keeps the numbers from before.
-    error: [items, heroStats, ...results].find((r) => r.isLoadingError)?.error ?? null,
+    error: loadingError(items, heroStats, ...results),
   };
 }
 
@@ -72,6 +73,7 @@ export function useCounterItems(heroId: number | null, enemyIds: number[], filte
     queryKey: ["item-base", heroId, filters],
     enabled: heroId != null,
     queryFn: () => itemStats({ ...filterParams(filters), hero_id: heroId ?? undefined, min_matches: 50 }),
+    refetchInterval: retryLater,
   });
   const perEnemy = useQueries({
     queries: enemies.map((enemy) => ({
@@ -79,6 +81,7 @@ export function useCounterItems(heroId: number | null, enemyIds: number[], filte
       enabled: heroId != null,
       queryFn: () =>
         itemStats({ ...filterParams(filters), hero_id: heroId ?? undefined, enemy_hero_ids: enemy, min_matches: 20 }),
+      refetchInterval: retryLater,
     })),
   });
 
@@ -91,7 +94,7 @@ export function useCounterItems(heroId: number | null, enemyIds: number[], filte
     counterItems,
     byEnemy,
     isPending: heroId != null && enemies.length > 0 && (baseline.isPending || perEnemy.some((r) => r.isPending)),
-    error: baseline.error ?? perEnemy.find((r) => r.error)?.error ?? null,
+    error: loadingError(baseline, ...perEnemy),
   };
 }
 
@@ -132,6 +135,9 @@ export type CommunityBuildCategory = {
 export type CommunityBuild = {
   id: number;
   name: string;
+  /** False while only the statistics are there: the build itself still loads, failed (`error`) or is gone. */
+  loaded: boolean;
+  error: Error | null;
   wins: number;
   matches: number;
   players: number;
@@ -198,6 +204,8 @@ export function useCommunityBuilds(heroId: number | null, highElo = false) {
     return {
       id: r.hero_build_id,
       name: build?.name?.trim() || `Build ${r.hero_build_id}`,
+      loaded: build != null,
+      error: details[i] ? loadingError(details[i]) : null,
       wins: r.wins,
       matches: r.matches,
       players: r.players ?? 0,
@@ -218,7 +226,7 @@ export function useCommunityBuilds(heroId: number | null, highElo = false) {
     builds,
     isPending: heroId != null && stats.isPending,
     detailsPending: details.some((d) => d.isPending),
-    error: stats.error,
+    error: loadingError(stats),
   };
 }
 
@@ -342,7 +350,7 @@ export function useClosestBuilds(heroId: number | null, rec: RecommendedBuild | 
       .map(({ rank: _rank, ...b }) => b);
   }, [rec, search.data, stats.data]);
 
-  return { closest, isPending: heroId != null && search.isPending, error: search.error };
+  return { closest, isPending: heroId != null && search.isPending, error: loadingError(search) };
 }
 
 export type { AbilityOrder, AbilityStep } from "./abilityOrder";
@@ -370,10 +378,10 @@ export function useAbilityOrder(heroId: number | null, filters: Filters) {
     return pickAbilityOrder(tree.data, heroAbilities(hero, items.data));
   }, [heroes.data, items.data, tree.data, heroId]);
 
-  return { order, isPending: heroId != null && tree.isPending, error: tree.error };
+  return { order, isPending: heroId != null && tree.isPending, error: loadingError(tree) };
 }
 
-export type ImbueTarget = { ability: Item; share: number; winRate: number; matches: number };
+export type ImbueTarget = { ability: Item; share: number };
 
 /**
  * Which ability players bind items like Quicksilver Reload to. The most common target per
@@ -404,8 +412,6 @@ export function useImbueTargets(heroId: number | null, filters: Filters) {
       result.set(itemId, {
         ability: abilityById.get(top.bucket as number) as Item,
         share: top.matches / total,
-        winRate: top.wins / top.matches,
-        matches: top.matches,
       });
     }
     return result;

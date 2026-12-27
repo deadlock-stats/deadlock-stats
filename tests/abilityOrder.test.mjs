@@ -14,7 +14,6 @@ test("reads a published build's ability order", () => {
     [[1, 0], [1, 1], [2, 0], [1, 2], [3, 0], [1, 3]],
   );
   assert.equal(order.maxOrder[0].id, 1);
-  assert.equal(order.dataSteps, 6);
 });
 
 test("skips refunds, doubled unlocks and points past the last upgrade", () => {

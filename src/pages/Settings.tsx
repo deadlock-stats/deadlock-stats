@@ -270,7 +270,7 @@ function AutoUpdateToggle(props: PanelProps) {
     <Toggle
       {...props}
       label="Update automatically"
-      hint={`Installs when the app starts and restarts it. Never while Deadlock runs.${WINDOWS ? "" : " May ask for your password."}`}
+      hint={`Installs when the window opens, then restarts the app. Never while Deadlock runs.${WINDOWS ? "" : " May ask for your password."}`}
       checked={props.view?.autoUpdate}
       command="set_auto_update"
     />
@@ -296,7 +296,7 @@ function UpdatePanel(props: PanelProps) {
             ? `Downloading version ${update.version}${update.progress != null ? ` (${Math.round(update.progress * 100)}%)` : ""} …`
             : update.phase === "error"
               ? `${update.version ? `Could not install version ${update.version}` : "Could not check for updates"}: ${update.error}`
-              : "Checked at the start and every six hours.";
+              : "Checked when the window opens and every six hours.";
   return (
     <Panel title="Updates" aside={version && <span className="num">v{version}</span>}>
       <p className={`small${update.phase === "error" ? " bad" : ""}`} role="status" style={{ margin: "0 0 10px" }}>

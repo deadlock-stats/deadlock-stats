@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ApiCallError } from "../src/lib/api.ts";
-import { retryLater, retryNow } from "../src/lib/retry.ts";
+import { loadingError, retryLater, retryNow } from "../src/lib/retry.ts";
 
 const failed = (status, retryAfterS) => new ApiCallError({ status, message: "", retryAfterS });
 const wait = (error) => retryLater({ state: { error } });
@@ -21,4 +21,11 @@ test("it is repeated once the wait is over, and never without an error", () => {
   assert.equal(wait(null), false);
   assert.equal(wait(failed(400)), false);
   assert.equal(wait(new Error("Unexpected response")), false);
+});
+
+test("a refresh that failed keeps what was loaded, only a first load that failed is an error", () => {
+  const error = failed(429, 60);
+  const fine = { isLoadingError: false, error: null };
+  assert.equal(loadingError(fine, { isLoadingError: false, error }), null);
+  assert.equal(loadingError(fine, { isLoadingError: true, error }), error);
 });

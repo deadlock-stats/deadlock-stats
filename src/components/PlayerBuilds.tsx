@@ -110,7 +110,8 @@ function BuildDetail({
 }) {
   const order = useMemo(() => orderFromCurrencyChanges(build.abilityChanges, abilities), [build.abilityChanges, abilities]);
   const [longText, setLongText] = useState(false);
-  if (pending && build.categories.length === 0) return <Skeleton rows={3} height={40} />;
+  if (build.error) return <ErrorNote error={build.error} prefix="This build could not be loaded. " />;
+  if (!build.loaded) return pending ? <Skeleton rows={3} height={40} /> : <Empty>No details for this build.</Empty>;
   const withItems = build.categories.filter((c) => c.mods.some((m) => itemById.get(m.itemId)?.type === "upgrade"));
   // Categories without items are the author's notes ("How to play", ...).
   const notes = build.categories.filter((c) => !withItems.includes(c) && (c.description || c.name));

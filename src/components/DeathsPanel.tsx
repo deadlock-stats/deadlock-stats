@@ -6,6 +6,7 @@ import { duration } from "../lib/format";
 import type { ModeFilter } from "../lib/profileStats";
 import { numberSummary } from "../lib/strengths";
 import { DEATH_MATCHES, useDeathMatches, type ReadingsState } from "../lib/strengthsData";
+import { loadingError } from "../lib/retry";
 import { RankSelect } from "./StrengthsPanel";
 import { Empty, ErrorNote, HeroIcon, Panel, Skeleton } from "./ui";
 
@@ -53,7 +54,7 @@ export function DeathsPanel({
   const shown = useMemo(() => (summary?.deaths ?? []).filter((d) => phase === "all" || phaseOf(d.time) === phase), [summary, phase]);
 
   if (mode.id === "brawl") return <Panel title="Where"><Empty>6v6 matches only.</Empty></Panel>;
-  const error = matches.error ?? map.error;
+  const error = loadingError(matches, map);
   if (error) return <ErrorNote error={error} prefix="Deaths could not be loaded. " />;
   if (summary?.matches === 0) return <Panel title="Where"><Empty>No finished 6v6 matches yet.</Empty></Panel>;
 
