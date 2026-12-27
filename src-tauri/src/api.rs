@@ -165,6 +165,12 @@ impl ApiClient {
         Some(body)
     }
 
+    /// The last list of the best for `path`, which may be days old.
+    pub async fn kept_board(&self, path: String) -> Option<crate::statcache::KeptBoard> {
+        let dir = self.stat_dir.clone()?;
+        tokio::task::spawn_blocking(move || crate::statcache::load_board(&dir, &path)).await.ok()?
+    }
+
     pub fn has_api_key(&self) -> bool {
         self.api_key.read().expect("lock").is_some()
     }
@@ -262,7 +268,7 @@ impl ApiClient {
                 text.into()
             }
         };
-        if let Some(dir) = self.stat_dir.clone().filter(|_| crate::statcache::applies(store_as)) {
+        if let Some(dir) = self.stat_dir.clone().filter(|_| crate::statcache::applies(store_as) || crate::statcache::is_board(store_as)) {
             let (key, saved) = (store_as.to_string(), body.clone());
             tauri::async_runtime::spawn_blocking(move || crate::statcache::store(&dir, &key, &saved));
         }

@@ -92,6 +92,11 @@ async fn api_get(state: State<'_, AppState>, path: String) -> Result<tauri::ipc:
 }
 
 #[tauri::command]
+async fn kept_board(state: State<'_, AppState>, path: String) -> Result<Option<statcache::KeptBoard>, ()> {
+    Ok(state.api.kept_board(path).await)
+}
+
+#[tauri::command]
 async fn get_game_state(state: State<'_, AppState>) -> Result<GameState, ()> {
     Ok(state.game_state.read().await.clone())
 }
@@ -1056,6 +1061,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             api_get,
+            kept_board,
             get_game_state,
             get_live_roster,
             get_mod_team,

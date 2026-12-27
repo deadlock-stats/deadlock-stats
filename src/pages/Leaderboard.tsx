@@ -4,7 +4,7 @@ import { RankSpread, standingTitle } from "../components/Standing";
 import { Empty, ErrorNote, HeroIcon, Icon, Note, PageHeader, Panel, RankBadge, Skeleton, WinRate } from "../components/ui";
 import { apiGet, playerRankSchema } from "../lib/api";
 import { useHeroById, useHeroes, useRanks } from "../lib/assets";
-import { compact, count, errorText, wilsonLower } from "../lib/format";
+import { clock, compact, count, errorText, wilsonLower } from "../lib/format";
 import { MIN_HERO_MATCHES, REGIONS, useNames, useRankCounts, useRankedSeason, useRankedTotals, useRegionBoard, useStanding, useTopPlayers, type RegionId } from "../lib/leaderboardData";
 import { BOARD_DAYS, byPoints, placeText, topText, type PlayerTotals } from "../lib/standing";
 
@@ -93,6 +93,8 @@ export function LeaderboardPage({ ownAccountId, onOpenProfile }: { ownAccountId:
   const outdated = error ? undefined : used.find((q) => q.error);
   const pending = !error && (season.isPending || world.isPending || (heroId != null && onHero.isPending) || (region != null && (board.isPending || !board.accounts)));
 
+  const list = heroId != null ? onHero : region != null ? board : world;
+
   const pick = (change: () => void) => {
     change();
     setShown(STEP);
@@ -165,6 +167,7 @@ export function LeaderboardPage({ ownAccountId, onOpenProfile }: { ownAccountId:
     <div className="stack">
       <PageHeader
         title="Leaderboard"
+        subtitle={list.data && `As of ${clock(list.dataUpdatedAt)}${list.isFetching ? ", updating…" : ""}`}
         actions={
           <>
             <select className="select" aria-label="Region" value={region ?? ""} onChange={(e) => pick(() => setRegion(REGIONS.find((r) => r.id === e.target.value)?.id ?? null))}>
@@ -203,11 +206,7 @@ export function LeaderboardPage({ ownAccountId, onOpenProfile }: { ownAccountId:
         </section>
       )}
       {totalsError && <ErrorNote error={totalsError} prefix="Some stats could not be loaded. " />}
-      {outdated && (
-        <Note plain>
-          As of {new Date(outdated.dataUpdatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}. {errorText(outdated.error)}
-        </Note>
-      )}
+      {outdated && <Note plain>{errorText(outdated.error)}</Note>}
       <Panel flush>
         {error ? (
           <ErrorNote error={error} prefix="The leaderboard could not be loaded and is tried again by itself. " />

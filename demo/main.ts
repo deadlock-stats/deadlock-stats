@@ -70,7 +70,7 @@ mockIPC(
       case "local_matches": case "list_recordings": return [];
       case "get_recorder_state": return { phase: "off", since: null, problem: null };
       case "recording_cleanup": return { count: 0, bytes: 0 };
-      case "recommended_build": return null;
+      case "recommended_build": case "kept_board": return null;
       case "refresh_profile": return { historySynced: true, historyWaitMin: null };
       case "get_launch_options": case "add_condebug": return { accountId: OWN, options: "-condebug", condebug: true, steamRunning: true, gameRunning: true };
       case "set_auto_load": return change({ autoLoad: a.enabled });

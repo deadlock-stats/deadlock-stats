@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { z } from "zod";
-import { apiGet, leaderboardSchema, query, rankCountSchema, rankedSeasonSchema, rankedTotalsSchema, scoreboardSchema, steamProfileSchema, type PlayerRank } from "./api";
+import { apiGet, call, leaderboardSchema, query, rankCountSchema, rankedSeasonSchema, rankedTotalsSchema, scoreboardSchema, steamProfileSchema, type PlayerRank } from "./api";
 import { ETERNUS_TIER, rankProgress } from "./profileStats";
 import { retryLater } from "./retry";
 import { accountsOnBoard, boardStart, byPoints, exactStanding, playerTotals, standingOf, type BoardEntry, type Standing } from "./standing";
@@ -56,21 +56,33 @@ export function useRankCounts(start: number | null | undefined) {
 /** Outside the hook, so the sorted list stays the same object between renders. */
 const sortByPoints = (players: z.infer<typeof scoreboardSchema>[]) => byPoints(players);
 
-/** The best players of the world by rank points, on one hero or on all. */
+const keptBoardSchema = z.object({ savedAt: z.number(), players: z.array(scoreboardSchema) });
+
+/** The last list from this PC. Null without one, or when it is from before the season. */
+async function keptBoard(path: string, seasonStart: number) {
+  const kept = keptBoardSchema.nullable().safeParse(await call<unknown>("kept_board", { path }).catch(() => null)).data;
+  return kept && kept.savedAt >= seasonStart ? kept : null;
+}
+
+/**
+ * The best players of the world by rank points, on one hero or on all. The API can take 20 seconds,
+ * so the last list from this PC is there until the new one is.
+ */
 export function useTopPlayers(start: number | null | undefined, heroId: number | null, enabled = true) {
   const from = start == null ? null : boardStart(start, Date.now() / 1000);
   return useQuery({
     queryKey: ["top-players", from, heroId],
     enabled: enabled && from != null,
-    queryFn: () =>
-      apiGet(
-        `/v1/analytics/scoreboards/players${query({ sort_by: "rank", hero_id: heroId, min_matches: heroId == null ? 1 : MIN_HERO_MATCHES, match_mode: "ranked", min_unix_timestamp: from, limit: TOP_PLAYERS })}`,
-        z.array(scoreboardSchema),
-      ),
+    queryFn: async ({ client, queryKey }) => {
+      const path = `/v1/analytics/scoreboards/players${query({ sort_by: "rank", hero_id: heroId, min_matches: heroId == null ? 1 : MIN_HERO_MATCHES, match_mode: "ranked", min_unix_timestamp: from, limit: TOP_PLAYERS })}`;
+      if (client.getQueryData(queryKey) === undefined) {
+        const kept = await keptBoard(path, start ?? 0);
+        if (kept) client.setQueryData(queryKey, kept.players, { updatedAt: kept.savedAt * 1000 });
+      }
+      return apiGet(path, z.array(scoreboardSchema));
+    },
     select: sortByPoints,
     staleTime: HOUR,
-    // The API can take too long for the world list. An older one is there to show in the meantime.
-    gcTime: heroId == null ? 12 * HOUR : undefined,
     refetchInterval: retryLater,
   });
 }

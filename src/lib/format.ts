@@ -52,6 +52,13 @@ export function timeAgo(unixSeconds: number): string {
   return days === 1 ? "1 day ago" : `${days} days ago`;
 }
 
+/** "14:32", with the day in front when it was not today: "Dec 27, 14:32". */
+export function clock(ms: number, now = Date.now()): string {
+  const at = new Date(ms);
+  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return at.toDateString() === new Date(now).toDateString() ? time : `${at.toLocaleDateString("en-US", { month: "short", day: "numeric" })}, ${time}`;
+}
+
 export { wilsonLower } from "./wilson.ts";
 
 export function errorText(error: unknown): string {
