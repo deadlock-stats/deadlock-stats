@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type { Rank } from "../lib/api";
 import { badgeParts, rankLabel } from "../lib/assets";
 import { count } from "../lib/format";
@@ -35,14 +34,4 @@ export function RankPoints({ progress, badge, ranks }: { progress: RankProgress;
 
 export function isEternus(badge: number | null | undefined): boolean {
   return (badgeParts(badge)?.tier ?? 0) >= ETERNUS_TIER;
-}
-
-/** A warning in one line, its number first. */
-export function ShortNote({ mark, children }: { mark: ReactNode; children: ReactNode }) {
-  return (
-    <p className="insight">
-      <span className="insight-mark bad">{mark}</span>
-      <span>{children}</span>
-    </p>
-  );
 }

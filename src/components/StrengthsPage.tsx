@@ -1,25 +1,25 @@
 import type { Hero, Rank } from "../lib/api";
 import { rankNameOf } from "../lib/assets";
 import type { ModeFilter } from "../lib/profileStats";
+import type { RankPoint } from "../lib/rankHistory";
 import { MIN_SCORED } from "../lib/strengths";
 import type { ReadingsState } from "../lib/strengthsData";
 import { HeroStrengths } from "./HeroStrengths";
-import { PerformanceTrend } from "./PerformanceTrend";
 import { PhaseTable } from "./PhaseTable";
 import { RankGaps } from "./RankGaps";
 import { SoulsCurve } from "./SoulsCurve";
 import { RankSelect, StrengthsPanel, SUMMARY_MATCHES, WindowTabs, type WindowSize } from "./StrengthsPanel";
 import { StrengthsSummary } from "./StrengthsSummary";
+import { TrendStrip } from "./TrendStrip";
 import { Empty, ErrorNote, Panel, Skeleton } from "./ui";
 
-export type StrengthsTab = "summary" | "compare" | "phases" | "trend";
+export type StrengthsTab = "summary" | "compare" | "phases";
 
-/** One question per tab: what now, how it changed, when in a match, and whether the player gets better. */
+/** One question per tab: what now, how it changed, and when in a match. */
 const TABS: [StrengthsTab, string][] = [
   ["summary", "Summary"],
   ["compare", "Compare"],
   ["phases", "Phases"],
-  ["trend", "Trend"],
 ];
 
 /** What stands in place of the scores: an error, the loading state or too few matches; null when they can be shown. */
@@ -62,12 +62,11 @@ type Props = {
   onTier: (tier: number | null) => void;
   rankReady: boolean;
   ranks: Rank[] | undefined;
-  /** On the Trend tab: the rank's panel, and a line below the performance. Neither needs scores. */
-  rankPanel: React.ReactNode;
-  note: React.ReactNode;
+  /** The rank after each of the last ranked matches, oldest first; empty where the mode has no rank. */
+  rankPoints: RankPoint[];
 };
 
-export function StrengthsPage({ tab, onTab, accountId, isOwn, mode, state, own, ownTier, next, nextTier, size, onSize, tier, onTier, rankReady, ranks, rankPanel, note }: Props) {
+export function StrengthsPage({ tab, onTab, accountId, isOwn, mode, state, own, ownTier, next, nextTier, size, onSize, tier, onTier, rankReady, ranks, rankPoints }: Props) {
   const rankName = rankNameOf(ranks, tier);
   const summary = tab === "summary";
   const who = isOwn ? "You" : "Player";
@@ -81,26 +80,17 @@ export function StrengthsPage({ tab, onTab, accountId, isOwn, mode, state, own, 
             </button>
           ))}
         </div>
-        {!summary && tab !== "trend" && (
+        {!summary && (
           <div className="strengths-controls">
             <RankSelect tier={tier} onTier={onTier} ranks={ranks} />
             <WindowTabs size={size} onSize={onSize} />
           </div>
         )}
       </div>
-      {tab === "trend" ? (
-        <div className="trend">
-          {rankPanel}
-          {notReady(own, mode) ?? (
-            <Panel title="Performance">
-              <PerformanceTrend state={own} rankName={rankNameOf(ranks, ownTier)} />
-              {note}
-            </Panel>
-          )}
-        </div>
-      ) : notReady(summary ? own : state, mode) ??
+      {notReady(summary ? own : state, mode) ??
         (summary ? (
           <div className="summary">
+            <TrendStrip state={own} rankName={rankNameOf(ranks, ownTier)} rankPoints={rankPoints} ranks={ranks} />
             <StrengthsSummary readings={own.readings.slice(0, SUMMARY_MATCHES)} rankName={rankNameOf(ranks, ownTier)} />
             {nextTier != null && <RankGaps state={next} title={nextTier === ownTier ? "To the rank's average" : "Next rank"} rankName={rankNameOf(ranks, nextTier)} who={who} />}
           </div>

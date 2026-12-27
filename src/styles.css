@@ -356,11 +356,7 @@ main:has(.hero-stats) { padding-bottom: 12px; }
   .hero-stats .hero-focus { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .hero-stats .hero-focus-cell:nth-child(n + 7), .hero-stats .match-table :is(.souls, .length) { display: none; }
 }
-/* Two charts side by side at every size; alone in a row they would grow past the window. */
-.trend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.trend > :only-child { max-width: 560px; }
 /* Profile: rank and performance over the last matches */
-.chart-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
 .chart { position: relative; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; cursor: crosshair; }
 .chart svg:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: var(--r-chip); }
@@ -924,8 +920,6 @@ button.hero-line:focus-visible { outline: 2px solid var(--gold); outline-offset:
 .rank-points { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; min-width: 128px; white-space: nowrap; }
 .rank-points-bar { height: 6px; border-radius: 999px; background: var(--panel-3); overflow: hidden; }
 .rank-points-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--tier-a); }
-.insight { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; font-size: var(--fs-sm); }
-.insight-mark { flex: none; min-width: 28px; font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
 /* Match detail: damage by source. */
 .damage-list { display: flex; flex-direction: column; gap: 4px; max-width: 560px; }
 .damage-row { display: grid; grid-template-columns: 22px minmax(90px, 180px) minmax(0, 1fr) 40px 52px; align-items: center; gap: 8px; }
@@ -1033,8 +1027,26 @@ button.hero-line:focus-visible { outline: 2px solid var(--gold); outline-offset:
 .two-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 36px; }
 .two-sides h3 { margin: 0 0 10px; font-family: var(--font-display); font-size: 18px; font-weight: 700; }
 .summary { display: flex; flex-direction: column; gap: 16px; }
+.trend-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 13px 0; }
+.trend-strip > div { display: flex; align-items: center; gap: 18px; min-width: 0; padding: 0 18px; }
+.trend-strip > div + div { border-left: 1px solid var(--line); }
+.trend-head { flex: none; width: 122px; color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
+.trend-head strong { display: block; color: var(--text); font-family: var(--font-display); font-size: 27px; font-weight: 750; line-height: 1.1; }
+.trend-head strong.good { color: var(--good); }
+.trend-head strong.bad { color: var(--bad); }
+.trend-line { display: flex; flex: 1; min-width: 0; height: 60px; padding-right: 5px; }
+.trend-marks { position: relative; flex: none; width: 18px; color: var(--muted); font-size: var(--fs-xs); }
+.trend-marks span { position: absolute; transform: translateY(-50%); }
+.trend-plot { position: relative; flex: 1; min-width: 0; cursor: crosshair; }
+.trend-plot:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: var(--r-chip); }
+.trend-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.trend-plot svg * { vector-effect: non-scaling-stroke; }
+.trend-stroke { fill: none; stroke: var(--gold); stroke-width: 2.5; stroke-linejoin: round; }
+.trend-area { fill: var(--gold); fill-opacity: 0.12; }
+.trend-plot > i { position: absolute; width: 11px; height: 11px; margin: -5.5px; border-radius: 50%; background: var(--gold); border: 2px solid var(--panel); }
+.trend-plot > .chart-tip { z-index: 1; top: auto; bottom: calc(100% + 8px); }
 .summary-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 32px; align-items: center; }
-.summary-top .strengths-small { height: clamp(205px, 100vh - 520px, 260px); margin: 0; }
+.summary-top .strengths-small { height: clamp(180px, 100vh - 580px, 260px); margin: 0; }
 /* The way to the next rank: gold is the player, red what is missing (or too much, where less is better). */
 .gap-bars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 32px; }
 .gap-bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
@@ -1044,10 +1056,15 @@ button.hero-line:focus-visible { outline: 2px solid var(--gold); outline-offset:
 .gap-bar .you, .gap-legend .you { background: var(--gold); }
 .gap-bar .missing, .gap-legend .missing { background: var(--bad); }
 .gap-legend { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
+@media (max-width: 1000px) { .trend-strip > div { gap: 12px; padding: 0 14px; } .trend-head { width: 112px; } .trend-head strong { font-size: 23px; } }
 @media (max-width: 1100px) { .gap-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gap-bars > :nth-child(n + 5) { display: none; } .summary-top, .summary .two-sides { column-gap: 22px; } }
 /* The summary is one glance: in a low window it gets tighter instead of longer. */
+@media (max-height: 869px) {
+  main:has(.summary) { padding-bottom: 10px; }
+  .summary { gap: 11px; }
+  .summary .score-line + .score-line { margin-top: 14px; }
+}
 @media (max-height: 770px) {
-  main:has(.summary) { padding-bottom: 12px; }
   main .stack:has(> .summary), .summary { gap: 10px; }
   .summary .score-line-foot > span { display: none; }
   .summary .score-line-foot { min-height: 0; }
@@ -1062,7 +1079,9 @@ button.hero-line:focus-visible { outline: 2px solid var(--gold); outline-offset:
   main .stack:has(> .summary), .summary { gap: 8px; }
   .summary .card-head { padding: 9px 0 5px; }
   .summary .card-body { padding: 9px 16px 10px; }
-  .summary-top .strengths-small { height: 156px; }
+  .summary-top .strengths-small { height: 140px; }
+  .trend-strip { padding: 7px 0; }
+  .trend-line { height: 40px; }
   .summary .radar-label text { font-size: 17px; }
   .summary .gap-bars { row-gap: 7px; }
 }

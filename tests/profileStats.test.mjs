@@ -9,8 +9,6 @@ import {
   modeOfHistory,
   modeOfName,
   rankProgress,
-  sessionDrop,
-  sessionSlots,
   sessions,
 } from "../src/lib/profileStats.ts";
 
@@ -66,19 +64,9 @@ test("a break of more than 90 minutes starts a new session", () => {
   assert.equal(s.length, 2);
   assert.deepEqual(s[0].map((x) => x.startTime), [9 * H, 10 * H]);
   assert.deepEqual(s[1].map((x) => x.startTime), [1 * H, 1.5 * H, 2 * H]);
-  const slots = sessionSlots(s);
-  assert.deepEqual(slots.slice(0, 3).map((x) => [x.wins, x.matches]), [[0, 2], [2, 2], [1, 1]]);
   const now = currentSession(s, 10 * H + 1800 + 60);
   assert.deepEqual([now.wins, now.losses, now.active], [1, 1, true]);
   assert.equal(currentSession(s, 20 * H).active, false);
-});
-
-test("a session drop needs enough matches on both sides", () => {
-  const slot = (slot, wins, matches) => ({ slot, wins, matches });
-  const drop = sessionDrop([slot(1, 12, 20), slot(2, 11, 20), slot(3, 8, 20), slot(4, 7, 20), slot(5, 6, 20)]);
-  assert.equal(drop.after, 2);
-  assert.ok(drop.before > drop.later);
-  assert.equal(sessionDrop([slot(1, 6, 8), slot(2, 1, 4), slot(3, 0, 0), slot(4, 0, 0), slot(5, 0, 0)]), null);
 });
 
 test("a losing run ends at the last win and skips matches without a result", () => {

@@ -33,13 +33,11 @@ import {
   modeOfName,
   rankProgress,
   losingRun,
-  sessionDrop,
-  sessionSlots,
   sessions,
   type FormValue,
   type ModeId,
 } from "../lib/profileStats";
-import { ShortNote, RankPoints, isEternus } from "../components/ProfileExtras";
+import { RankPoints, isEternus } from "../components/ProfileExtras";
 import { isBrawl, ownEnd } from "../lib/matchEnd";
 import { mayNeverHaveBegun } from "../lib/matchLength";
 import { habitTags, styleTags } from "../lib/playerTags";
@@ -53,7 +51,6 @@ import { StandingMark } from "../components/Standing";
 import { GlanceCard, RadarCard, RankSelect, type WindowSize } from "../components/StrengthsPanel";
 import type { DeathPhase } from "../lib/deaths";
 import { HeroStrengthsTab, StrengthsPage, type StrengthsTab } from "../components/StrengthsPage";
-import { RankHistory } from "../components/RankHistory";
 import { HeroFocus } from "../components/HeroFocus";
 import { PageTabs, SubjectHead } from "../components/SubjectHead";
 import { DeathsPanel } from "../components/DeathsPanel";
@@ -247,7 +244,6 @@ function PlayerProfile({
   const playSessions = useMemo(() => sessions(counted), [counted]);
   const session = currentSession(playSessions, Date.now() / 1000);
   const losses = useMemo(() => losingRun(counted), [counted]);
-  const drop = useMemo(() => sessionDrop(sessionSlots(playSessions)), [playSessions]);
 
   // Strengths and tags: against the player's own rank unless another one is picked.
   const [size, setSize] = useState<WindowSize>(20);
@@ -511,21 +507,7 @@ function PlayerProfile({
           onTier={setPickedTier}
           rankReady={rankKnown || pickedTier !== undefined}
           ranks={ranks.data}
-          rankPanel={
-            rankPoints.length > 1 &&
-            (mode === "all" || mode === "ranked") && (
-              <Panel title="Rank">
-                <RankHistory points={rankPoints} ranks={ranks.data} heroById={heroById} />
-              </Panel>
-            )
-          }
-          note={
-            drop && (
-              <ShortNote mark={`${Math.round(drop.later * 100)}%`}>
-                won after match {drop.after} of a session, {Math.round(drop.before * 100)}% before
-              </ShortNote>
-            )
-          }
+          rankPoints={mode === "all" || mode === "ranked" ? rankPoints : []}
         />
       )}
 

@@ -5,6 +5,7 @@
 - **Leaderboard:** when deadlock-api.com does not answer, the list you have stays on screen with its time, and the app tries again by itself.
 - **Clearer error:** a server that does not answer is no longer called "Too many requests".
 - **Uninstall:** Settings has a button that removes the app and the in-game mod, after asking. Your videos stay, and your settings unless you tick the box.
+- **Performance:** the Trend tab is gone. Summary now opens with the answer: better, worse or steady, with your grade and your rank over your last matches.
 - **Recordings:** a video that breaks, for example when leaving full screen, loads again and goes on from the same moment.
 
 ## 0.3.5 (2026-12-27)

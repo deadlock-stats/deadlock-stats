@@ -114,10 +114,6 @@ export type PlayedMatch = { startTime: number; durationS: number | null; won: bo
 
 /** A break longer than this between two matches starts a new play session. */
 export const SESSION_GAP_S = 90 * 60;
-/** Slots of the session chart: 1st, 2nd … and the last one for every match after. */
-const SESSION_SLOTS = 5;
-/** Fewer decided matches than this in a slot is noise. */
-const MIN_SLOT_MATCHES = 5;
 
 /** Matches grouped into play sessions, each oldest first; the newest session comes first. */
 export function sessions(matches: PlayedMatch[]): PlayedMatch[][] {
@@ -137,22 +133,6 @@ export function sessions(matches: PlayedMatch[]): PlayedMatch[][] {
   return out.reverse();
 }
 
-export type SessionSlot = { slot: number; wins: number; matches: number };
-
-/** Win rate by position in the session: the first match of a session, the second, … the 5th and later. */
-export function sessionSlots(list: PlayedMatch[][]): SessionSlot[] {
-  const slots = Array.from({ length: SESSION_SLOTS }, (_, i) => ({ slot: i + 1, wins: 0, matches: 0 }));
-  for (const session of list) {
-    session.forEach((m, i) => {
-      if (m.won == null) return;
-      const s = slots[Math.min(i, SESSION_SLOTS - 1)]!;
-      s.matches++;
-      if (m.won) s.wins++;
-    });
-  }
-  return slots;
-}
-
 export type CurrentSession = { wins: number; losses: number; matches: number; startedAt: number; active: boolean };
 
 /** The newest session, and whether it is still going (its last match ended less than the gap ago). */
@@ -169,26 +149,6 @@ export function currentSession(list: PlayedMatch[][], now: number): CurrentSessi
     startedAt: newest[0]!.startTime,
     active: now - (last.startTime + (last.durationS ?? 0)) <= SESSION_GAP_S,
   };
-}
-
-/**
- * The slot after which the win rate falls clearly below the slots before it, if any: "after 3
- * matches you win less". Each side needs enough matches, and the drop must be 5 points or more.
- */
-export function sessionDrop(slots: SessionSlot[]): { after: number; before: number; later: number } | null {
-  let best: { after: number; before: number; later: number; gap: number } | null = null;
-  for (let cut = 1; cut < slots.length; cut++) {
-    const head = slots.slice(0, cut);
-    const tail = slots.slice(cut);
-    const hm = head.reduce((a, s) => a + s.matches, 0);
-    const tm = tail.reduce((a, s) => a + s.matches, 0);
-    if (hm < MIN_SLOT_MATCHES * 2 || tm < MIN_SLOT_MATCHES * 2) continue;
-    const before = head.reduce((a, s) => a + s.wins, 0) / hm;
-    const later = tail.reduce((a, s) => a + s.wins, 0) / tm;
-    const gap = before - later;
-    if (gap >= 0.05 && (!best || gap > best.gap)) best = { after: cut, before, later, gap };
-  }
-  return best && { after: best.after, before: best.before, later: best.later };
 }
 
 // ---------------------------------------------------------------- form
