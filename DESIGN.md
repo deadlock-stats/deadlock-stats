@@ -364,7 +364,7 @@ Buttons feel solid and quiet: medium height, bold labels and an icon on the left
 - **Hover / Focus:** The default button lifts to Panel High with a hover-hairline border. The primary button brightens to Bright Lamplight. Press nudges the button down 1px. Focus is a 2px gold outline offset by 2px. Disabled is 45% opacity with no press.
 - **Ghost:** Transparent and Dust-coloured, filling to Panel High on hover. Used for card-aside actions, Steam and Profile.
 - **Sizes:** tiny (26px, 9px padding, 12.5px at weight 500) and large (40px, 18px padding, 14px).
-- **Icon button:** 26 × 24, transparent, Dust. Turns gold when its toggle is on (the overlay's always-on-top pin).
+- **Icon button:** 26 × 24, transparent, Dust. Turns gold when its toggle is on (the pin of a kept recording).
 
 ### Copy Build (signature)
 The primary button, at least 150px wide. When pressed, it confirms in place without moving. The copy icon becomes a check, the label becomes "Copied", and the fill turns Win Green with dark green ink for 3 seconds. On failure the icon becomes an alert and the label reads "Copy failed", with the reason beside it. In the overlay it is an icon button in the title bar.

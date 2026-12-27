@@ -6,6 +6,7 @@
 - **Recording:** the game's sound no longer crackles. Small pieces of it were missing all through a recording made with sound from the game only. Older recordings stay as they are.
 - **Kills and deaths in recordings:** shown once the match is on deadlock-api.com, at the right moment. Before, they could be minutes late. Assists have no exact time there, so they are gone.
 - **Less memory:** closed to the tray, the app needs about 20 MB instead of 210 MB. The window comes back when you open it or start Deadlock. An open window needs less as well.
+- **Overlay:** the pin button is gone. One click on it put the overlay behind the game, out of reach.
 - **Leaderboard:** when deadlock-api.com does not answer, the list you have stays on screen with its time, and the app tries again by itself.
 - **Clearer error:** a server that does not answer is no longer called "Too many requests".
 - **Loaded numbers stay:** when only a refresh fails, the page keeps what it has instead of showing an error.

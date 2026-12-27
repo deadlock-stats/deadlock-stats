@@ -23,7 +23,6 @@ const WIDTH = 440;
 export function OverlayPage() {
   const game = useGameState();
   const live = useLiveRoster();
-  const [onTop, setOnTop] = useState(true);
   const root = useRef<HTMLDivElement>(null);
   const myHero = useCurrentHero(game);
   const inMatch = isMatchPhase(game);
@@ -55,12 +54,6 @@ export function OverlayPage() {
     return () => observer.disconnect();
   }, []);
 
-  const toggleTop = async () => {
-    const next = !onTop;
-    await getCurrentWindow().setAlwaysOnTop(next);
-    setOnTop(next);
-  };
-
   return (
     <div className="overlay" ref={root}>
       <header className="overlay-bar" data-tauri-drag-region>
@@ -80,15 +73,6 @@ export function OverlayPage() {
             onClick={() => setFolded((f) => !f)}
           >
             <Icon name={folded ? "maximize" : "minimize"} size={14} />
-          </button>
-          <button
-            type="button"
-            className={`icon-btn${onTop ? " on" : ""}`}
-            title={onTop ? "Always on top (on)" : "Always on top (off)"}
-            aria-pressed={onTop}
-            onClick={toggleTop}
-          >
-            <Icon name="pin" size={14} />
           </button>
           <button type="button" className="icon-btn" title={`Close overlay${closeKey ? ` (${closeKey})` : ""}`} onClick={() => getCurrentWindow().close()}>
             <Icon name="close" size={14} />
