@@ -6,7 +6,7 @@ import { apiGet, playerRankSchema } from "../lib/api";
 import { useHeroById, useHeroes, useRanks } from "../lib/assets";
 import { compact, count, errorText, wilsonLower } from "../lib/format";
 import { MIN_HERO_MATCHES, REGIONS, useNames, useRankCounts, useRankedSeason, useRankedTotals, useRegionBoard, useStanding, useTopPlayers, type RegionId } from "../lib/leaderboardData";
-import { byPoints, placeText, topText, type PlayerTotals } from "../lib/standing";
+import { BOARD_DAYS, byPoints, placeText, topText, type PlayerTotals } from "../lib/standing";
 
 /** The list grows in steps of this many. */
 const STEP = 50;
@@ -219,7 +219,7 @@ export function LeaderboardPage({ ownAccountId, onOpenProfile }: { ownAccountId:
           <table className="table-tight board-table">
             <thead>
               <tr>
-                {head("place", "#", heroId == null ? "By rank points" : `By rank points, with ${MIN_HERO_MATCHES}+ ranked matches on the hero`, "n place")}
+                {head("place", "#", heroId == null ? `By rank points, with a ranked match in the last ${BOARD_DAYS} days` : `By rank points, with ${MIN_HERO_MATCHES}+ ranked matches on the hero in ${BOARD_DAYS} days`, "n place")}
                 <th>Player</th>
                 <th title="Rank, and the points since its start">Rank</th>
                 {head("matches", "Matches", "Ranked matches this season")}

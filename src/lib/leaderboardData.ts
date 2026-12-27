@@ -4,7 +4,7 @@ import { z } from "zod";
 import { apiGet, leaderboardSchema, query, rankCountSchema, rankedSeasonSchema, rankedTotalsSchema, scoreboardSchema, steamProfileSchema, type PlayerRank } from "./api";
 import { ETERNUS_TIER, rankProgress } from "./profileStats";
 import { retryLater } from "./retry";
-import { accountsOnBoard, byPoints, exactStanding, playerTotals, standingOf, type BoardEntry, type Standing } from "./standing";
+import { accountsOnBoard, boardStart, byPoints, exactStanding, playerTotals, standingOf, type BoardEntry, type Standing } from "./standing";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -58,12 +58,13 @@ const sortByPoints = (players: z.infer<typeof scoreboardSchema>[]) => byPoints(p
 
 /** The best players of the world by rank points, on one hero or on all. */
 export function useTopPlayers(start: number | null | undefined, heroId: number | null, enabled = true) {
+  const from = start == null ? null : boardStart(start, Date.now() / 1000);
   return useQuery({
-    queryKey: ["top-players", start, heroId],
-    enabled: enabled && start != null,
+    queryKey: ["top-players", from, heroId],
+    enabled: enabled && from != null,
     queryFn: () =>
       apiGet(
-        `/v1/analytics/scoreboards/players${query({ sort_by: "rank", hero_id: heroId, min_matches: heroId == null ? 1 : MIN_HERO_MATCHES, match_mode: heroId == null ? null : "ranked", min_unix_timestamp: start, limit: TOP_PLAYERS })}`,
+        `/v1/analytics/scoreboards/players${query({ sort_by: "rank", hero_id: heroId, min_matches: heroId == null ? 1 : MIN_HERO_MATCHES, match_mode: "ranked", min_unix_timestamp: from, limit: TOP_PLAYERS })}`,
         z.array(scoreboardSchema),
       ),
     select: sortByPoints,

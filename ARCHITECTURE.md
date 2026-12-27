@@ -103,7 +103,7 @@ Geprüft gegen `https://api.deadlock-api.com/openapi.json` (Stand 25.12.2026).
 | `/v1/players/steam` | Name und Bild, Profil | – | 10 min |
 | `/v1/players/{id}/rank`, `/v1/players/rank?account_ids=` | Rang (Badge = Tier·10 + Subrang) | ClickHouse-Budget | 5 min |
 | `/v1/players/rank/distribution?min_unix_timestamp=` | Spieler je Rang seit Season-Beginn, für „Top X %“ | ClickHouse-Budget | 1 h |
-| `/v1/analytics/scoreboards/players?sort_by=rank&limit=10000` | Weltliste der Season, auch je Held (`match_mode=ranked`, ab 20 Matches). Der Server sortiert zuerst nach Subrang; `byPoints` ordnet nach Punkten, wie Valves Listen. Dauert ungecacht 5 bis 20 s | ClickHouse-Budget | 1 h |
+| `/v1/analytics/scoreboards/players?sort_by=rank&limit=10000` | Weltliste der letzten 30 vollen Tage (`boardStart`), nur Ranked, auch je Held (ab 20 Matches). Über die ganze Season läuft die API in ihr Zeitlimit von 20 s; der volle Tag im Pfad lässt alle Nutzer denselben Zwischenspeicher treffen. Der Server sortiert zuerst nach Subrang; `byPoints` ordnet nach Punkten, wie Valves Listen. Dauert ungecacht 2 bis 4 s | ClickHouse-Budget | 1 h |
 | `/v1/leaderboard/{region}` | Valves Liste einer Region, nur Namen und mögliche Konten | 100 req/s pro IP | 10 min |
 | `/v1/assets/ranked-seasons` | Season-Beginn, Punkte je Subrang und Sieg | – | 24 h |
 | `/v1/players/{id}/match-history` | Letzte Matches | ClickHouse-Budget | 5 min |

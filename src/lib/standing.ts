@@ -32,6 +32,15 @@ export function exactStanding(counts: RankCount[], place: number): Standing | nu
   return total >= place ? { place, total, top: place / total, exact: true } : null;
 }
 
+const DAY_S = 24 * 60 * 60;
+/** Over a whole season the API runs into its time limit. Within this many days nearly everyone on Valve's boards has played. */
+export const BOARD_DAYS = 30;
+
+/** From when matches count for the list of the best. A full day, so the API can answer everyone from its cache. */
+export function boardStart(seasonStart: number, now: number): number {
+  return Math.max(seasonStart, (Math.floor(now / DAY_S) - BOARD_DAYS) * DAY_S);
+}
+
 /** "Top 22.5%", with two digits below 1%, where a tenth is a lot of places. */
 export function topText({ top }: Standing): string {
   const percent = top * 100;

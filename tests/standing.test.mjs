@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accountsOnBoard, byPoints, exactStanding, placeText, playerTotals, standingOf, topText } from "../src/lib/standing.ts";
+import { accountsOnBoard, boardStart, byPoints, exactStanding, placeText, playerTotals, standingOf, topText } from "../src/lib/standing.ts";
 
 const counts = [
   { badge: 11, players: 600 },
@@ -14,6 +14,13 @@ test("a place counts everyone in a higher badge and the part of the own badge ab
   assert.equal(standingOf(counts, 11, 0).place, 1000);
   assert.equal(standingOf(counts, 12, 0.5).top, 0.25);
   assert.equal(standingOf(counts, 13), null);
+});
+
+test("the list of the best counts 30 full days, but none before the season", () => {
+  const day = 86_400;
+  assert.equal(boardStart(0, 100 * day + 5), 70 * day);
+  assert.equal(boardStart(0, 100 * day + 80_000), 70 * day);
+  assert.equal(boardStart(90 * day, 100 * day), 90 * day);
 });
 
 test("estimates show fewer digits than exact places", () => {
