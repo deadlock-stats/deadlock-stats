@@ -45,7 +45,7 @@ function Choice<T extends string | number | null>({
   );
 }
 
-export function RecordingSwitchPanel(props: PanelProps) {
+function RecordingSwitchPanel(props: PanelProps) {
   const { settings, save, off } = useRecordingSettings(props);
   const recorder = useRecorderState();
   const pick = async () => {

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Setup:** one page and one click instead of five steps. Recording is in Settings.
+- **Starts with your computer:** on by default for new players, and so is "Keep running when closed" on Windows. If you use the app already, your settings stay as they are.
+- **Your profile right away:** the app takes your account from Steam, before Deadlock has run once.
+- **In-game mod:** the new name of the build loader, since it also reads live values and the result right after a match.
+
 ## 0.3.4 (2026-12-26)
 
 - **Recordings, new:** your matches by day, with a picture, the result and a strip of your kills, deaths and marks. Clips and added videos have their own tabs.

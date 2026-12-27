@@ -274,7 +274,7 @@ The palette is a warm charcoal ledger lit by one pale gold. A small set of seman
 - **Amber Hand** (amber) and **Sapphire Flame** (sapphire): The colours of the game's two teams. The app calls the teams "Your team" and "Enemy team", never by these names. They appear as the 10 px rounded swatch before a team heading and as the faint left-to-right wash across the team head (12% alpha, fading out by 70%).
 
 ### Tertiary
-- **Win Green** (good): Win rates more than 1 point above 50%, positive deltas beyond half a point, the Win result, the live badge and live status dot, the done step of setup, and the copied state of the primary button.
+- **Win Green** (good): Win rates more than 1 point above 50%, positive deltas beyond half a point, the Win result, the live badge and live status dot, a done line of the setup, and the copied state of the primary button.
 - **Loss Red** (bad): Win rates more than 1 point below 50%, negative deltas beyond half a point, the Loss result, error notes, the F tier, the enemy picker state, the counter column rule, and the danger state of the enemy ledger (win rate and "Strong on hero" tag).
 - **Caution Amber** (warn): Warning notes only (8% fill, 27% border, full-strength icon).
 - **Tier ramp**: S is Lamplight Gold, A **Polished Brass** (tier-a), B **Bronze** (tier-b), C Ash (faint), D **Rust** (tier-d), F Loss Red. Tier chips fill with their colour at 16% and print the letter in it; tier rows fill the label column at 14% over Panel.
@@ -287,7 +287,7 @@ The palette is a warm charcoal ledger lit by one pale gold. A small set of seman
 - **Hairline** (line) and **Strong Hairline** (line-strong): Card and table borders, and control and tile borders. Strong Hairline doubled is the ledger rule. **Hover Hairline** (line-hover) is the border of a hovered control.
 - **Cream** (text): All primary text, 16.7:1 on the ground.
 - **Dust** (muted): Secondary text, labels, table headers and sample sizes, 6.7:1 on Panel and 5.7:1 on Panel High.
-- **Ash** (faint): The quietest text that still reads: the data credit, upcoming setup steps, empty tier rows, the C tier, plus the idle status dot and the search icon. 4.9:1 on Panel and 5.1:1 on the ground; it drops to 4.1:1 on Panel High, so it stays off that tone as text.
+- **Ash** (faint): The quietest text that still reads: the data credit, empty tier rows, the C tier, plus the idle status dot and the search icon. 4.9:1 on Panel and 5.1:1 on the ground; it drops to 4.1:1 on Panel High, so it stays off that tone as text.
 
 ### Named Rules
 **The Gold Means You Rule.** Pale gold marks the primary action, the current selection, keyboard focus and the player themself. The S tier and the skill-order fill ramp are its only data uses. It never colours a section, a heading or decoration.
@@ -308,7 +308,7 @@ The palette is a warm charcoal ledger lit by one pale gold. A small set of seman
 
 ### Hierarchy
 - **Display** (Big Shoulders 750, 34px, 1.05, 0.01em): The name in the Live hero header and in a subject head.
-- **Headline** (Big Shoulders 750, 32px, 1.1, 0.01em): Page titles and the setup title, with a muted 12.5px subtitle capped at 75ch. Dialog heads use 24px/750; setup step heads 24px/700.
+- **Headline** (Big Shoulders 750, 32px, 1.1, 0.01em): Page titles and the setup title, with a muted 12.5px subtitle capped at 75ch. Dialog heads use 24px/750.
 - **Title** (Big Shoulders 700, 20px, 0.01em): Card heads and team heads. The overlay's team heads use it at 15px.
 - **Figure** (Big Shoulders 750, 36px, 1): The win rate in an enemy ledger column. The hero name under it is 21px/700.
 - **Stat** (Big Shoulders 700, 27px, 1.1, tabular): The figures in a subject head and in the profile's form card. Roster stat values use 21px/700 at 1.15. Tier letters are 32px/800 in their tier colour.
@@ -370,7 +370,7 @@ Buttons feel solid and quiet: medium height, bold labels and an icon on the left
 The primary button, at least 150px wide. When pressed, it confirms in place without moving. The copy icon becomes a check, the label becomes "Copied", and the fill turns Win Green with dark green ink for 3 seconds. On failure the icon becomes an alert and the label reads "Copy failed", with the reason beside it. In the overlay it is an icon button in the title bar.
 
 ### Use In Game
-Only without the build loader: one closed "How to use it in game" disclosure below the build.
+Only without the in-game mod: one closed "How to use it in game" disclosure below the build.
 
 ### Enemy Ledger (signature)
 The first card on Live during a match: "Enemies"; the order is explained in its tooltip. One ruled column per enemy, divided by vertical hairlines, sorted by the lower Wilson bound of their win rate on the hero they play (a player with no games on it counts as 45%). Each column, 10px padded on an 8px radius, reads top to bottom: the hero portrait (64px) beside the Figure win rate and "N games on hero", then the hero name in 21px display, the player name in Dust, the rank badge with its label, and tags. "Strong on hero" (red tag, at least 30 games and a lower bound of 50% or more) also turns the win rate Loss Red; "New on hero" (fewer than 10 games), "main" with the hero icon and "N× vs you" are plain tags. A column with a profile is a button that fills to Panel Raised on hover and shows an inset gold focus outline. The tab "Both teams" beside it shows the full rows of all players.

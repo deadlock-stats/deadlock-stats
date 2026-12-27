@@ -26,7 +26,7 @@ A free, open source companion app for Windows and Linux.
 
 - **Live match:** both teams with rank, win rate and KDA on their hero, the most dangerous enemies first.
 - **A build for this match:** items for lane, mid game and late game, counters against the enemy team, and the skill order.
-- **Straight into the game:** copy the build and paste it in the shop, or let the optional build loader load it for you.
+- **Straight into the game:** copy the build and paste it in the shop, or let the optional in-game mod load it for you.
 - **Overlay:** both teams, your build, everyone's souls, and how you are doing against your rank, on top of the game. It opens when a match starts and hides when you leave Deadlock.
 - **Performance:** a grade from S+ to D, what you are good at and what to work on, against players of your rank, on each hero and in each phase of a match.
 - **Player tags:** see at a glance who is on a losing streak, dies early, plays one hero only or queued as a duo or trio, in your match and on every profile.
@@ -54,19 +54,19 @@ Download the file for your system from the [releases page](https://github.com/de
 | Fedora, openSUSE (untested) | `.rpm` |
 | Other Linux (untested) | `.AppImage` |
 
-On Ubuntu, profiles, builds and meta work. Live, overlay, build loader and recording have not been tested with the game on Linux. If you try them, [tell us how it went](https://github.com/deadlock-stats/deadlock-stats/issues/new).
+On Ubuntu, profiles, builds and meta work. Live, overlay, in-game mod and recording have not been tested with the game on Linux. If you try them, [tell us how it went](https://github.com/deadlock-stats/deadlock-stats/issues/new).
 
 The Windows setup is not code-signed, so SmartScreen may warn you the first time you run it. Updates install from inside the app when you click the button, or by themselves at the start if you turn that on. Either way only if they are signed by this project.
 
 ## First start
 
-A short setup takes you through everything. You can run it again from Settings.
+The setup is one page and one click. You can run it again from Settings.
 
-1. **Game folder.** Found through Steam. If it isn't, pick it yourself.
-2. **Launch option `-condebug`.** Deadlock only writes the log that Deadlock Stats reads when this option is set. One click adds it; Steam closes briefly for that. By hand: Steam → Library → right-click Deadlock → Properties → Launch Options.
-3. **Build loader (optional).** A small mod that loads your build in the shop and reads both teams from the game's HUD as the match starts. Restart Deadlock once after installing it.
-4. **Record matches (optional).** Off until you turn it on. On Linux it needs [gpu-screen-recorder](https://git.dec05eba.com/gpu-screen-recorder/about/).
-5. **Start with your computer (optional).**
+- **Live matches.** Deadlock only writes the log that Deadlock Stats reads when the launch option `-condebug` is set. The setup adds it; Steam closes briefly for that. By hand: Steam → Library → right-click Deadlock → Properties → Launch Options.
+- **In-game mod (optional).** Loads your build in the shop, reads both teams with souls and K/D/A from the game's HUD, and shows the result right after the match. Restart Deadlock once after installing it.
+- **Match reports (optional).** Sends only the IDs of your finished matches to deadlock-api.com, so they show up sooner.
+
+The game folder is found through Steam. If it isn't, the setup asks for it. The app starts with your computer and, on Windows, keeps running next to the clock when you close it; right-click the icon to quit. You can turn both off in Settings. Recording matches is there too, off at first. On Linux, recording needs [gpu-screen-recorder](https://git.dec05eba.com/gpu-screen-recorder/about/).
 
 For the overlay, set Deadlock to borderless window mode. On Windows, `Ctrl+Shift+O` folds the overlay in and out and `Ctrl+Shift+X` closes it. You can change both in Settings.
 
@@ -86,7 +86,7 @@ Deadlock Stats reads files and public data. It does **not** read game memory, in
 
 It only changes game or Steam files when you ask it to:
 
-- The build loader is one file in `game/citadel/addons`. It presses the shop's own buttons. Remove it any time in Settings. When you update the app, an installed loader is updated too.
+- The in-game mod is one file in `game/citadel/addons`. It presses the shop's own buttons. Remove it any time in Settings. When you update the app, an installed mod is updated too.
 - If a game update switches mods off, "Turn mods back on" restores one line in `gameinfo.gi`, after a backup.
 - Adding `-condebug` for you edits Deadlock's launch options in Steam, after a backup.
 
@@ -105,17 +105,17 @@ Check in Settings that `-condebug` is set and the game folder is right, then res
 <details>
 <summary><strong>The players show up late, or not at all.</strong></summary>
 
-Install the build loader. With it, the app reads both teams from the game's HUD. Without it, the app has to wait for the match's live broadcast, which starts later and is sometimes missing.
+Install the in-game mod. With it, the app reads both teams from the game's HUD. Without it, the app has to wait for the match's live broadcast, which starts later and is sometimes missing.
 </details>
 
 <details>
-<summary><strong>How do I use a build without the build loader?</strong></summary>
+<summary><strong>How do I use a build without the in-game mod?</strong></summary>
 
 Click "Copy build", then in the game: shop → Browse builds → Create new build → Paste → Save.
 </details>
 
 <details>
-<summary><strong>What does the build loader do with my clipboard?</strong></summary>
+<summary><strong>What does the in-game mod do with my clipboard?</strong></summary>
 
 Deadlock only accepts builds from the clipboard, so the app borrows it for a moment and then puts back what you had copied. On Linux it can only restore text, so it loads no build while an image or files are on the clipboard.
 </details>
@@ -141,7 +141,7 @@ About 3 % in our test on an RX 6600 XT with the graphics card at its limit, and 
 <details>
 <summary><strong>A match is missing from my profile.</strong></summary>
 
-deadlock-api.com can take up to a day to pick up a match. Until then, the app shows what it found in the game's log. With the build loader that is both teams with K/D/A and souls, and a first grade.
+deadlock-api.com can take up to a day to pick up a match. Until then, the app shows what it found in the game's log. With the in-game mod that is both teams with K/D/A and souls, and a first grade.
 </details>
 
 <details>

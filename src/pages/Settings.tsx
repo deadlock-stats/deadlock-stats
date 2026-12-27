@@ -20,16 +20,16 @@ const modTag: Record<SettingsView["buildMod"]["state"], { text: string; cls: str
   outdated: { text: "updates after the game", cls: "" },
 };
 
-export function BuildLoaderPanel(props: PanelProps) {
+function BuildLoaderPanel(props: PanelProps) {
   const { view } = props;
   const { busy, run } = useRun(props);
   const mod = view?.buildMod;
   const installed = modPresent(view);
   const tag = mod ? modTag[mod.state] : null;
   return (
-    <Panel title="Load builds in game" aside={tag && <span className={`tag ${tag.cls}`}>{tag.text}</span>}>
+    <Panel title="In-game mod" aside={tag && <span className={`tag ${tag.cls}`}>{tag.text}</span>}>
       <div className="stack">
-        <p className="card-intro flat">A small mod that puts the build into the shop.</p>
+        <p className="card-intro flat">Puts the build into the shop, reads live values and shows the result right after the match.</p>
         <AddonsWarning />
         <div className="row">
           {mod?.state !== "installed" && (
@@ -64,7 +64,7 @@ export function BuildLoaderPanel(props: PanelProps) {
             Deadlock is closed. Close Deadlock before you remove it.
           </p>
           <p>
-            It reads the enemy heroes from the top bar and keeps one Deadlock Stats build per hero. The game only takes builds from the
+            It reads what the game shows you: both teams, everyone's souls and K/D/A, and the final score. It keeps one Deadlock Stats build per hero. The game only takes builds from the
             clipboard, so your clipboard is borrowed for about a second.
           </p>
         </details>
@@ -130,7 +130,7 @@ export function GameFolderPanel(props: PanelProps) {
   );
 }
 
-export function CondebugPanel({ view }: { view: SettingsView | null }) {
+function CondebugPanel({ view }: { view: SettingsView | null }) {
   const [status, setStatus] = useState<LaunchStatus | null>(null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -276,18 +276,6 @@ function AutoUpdateToggle(props: PanelProps) {
   );
 }
 
-/** What happens when the app starts, in one panel for the setup. */
-export function StartPanel(props: PanelProps) {
-  return (
-    <Panel title="Start">
-      <div className="stack">
-        <WindowToggles {...props} />
-        <AutoUpdateToggle {...props} />
-      </div>
-    </Panel>
-  );
-}
-
 /** The installed version, the newest release and whether it installs by itself. */
 function UpdatePanel(props: PanelProps) {
   const update = useUpdateState();
@@ -426,7 +414,7 @@ export function OverlayHotkeysPanel(props: PanelProps) {
   );
 }
 
-export function ReportPanel(props: PanelProps) {
+function ReportPanel(props: PanelProps) {
   return (
     <TogglePanel
       {...props}

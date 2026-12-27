@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { z } from "zod";
@@ -16,6 +16,7 @@ import {
   steamProfileSchema,
   type GamePhase,
   type GameState,
+  type LaunchStatus,
   type LiveBoard,
   type LiveRoster,
   type ModTeam,
@@ -80,6 +81,28 @@ export function useBackendValue<T>(command: string, event: string): T | null {
 
 export function useGameState(): GameState | null {
   return useBackendValue<GameState>("get_game_state", "game-state");
+}
+
+const launchStatusKey = ["launch-status"];
+const launchStatus = () => call<LaunchStatus>("get_launch_options");
+
+/** Deadlock's launch options and whether Steam and Deadlock run. `store` takes the answer of a change. */
+export function useLaunchStatus() {
+  const client = useQueryClient();
+  const query = useQuery({ queryKey: launchStatusKey, queryFn: launchStatus, staleTime: 0, refetchOnWindowFocus: true });
+  return {
+    status: query.data ?? null,
+    refresh: () => client.fetchQuery({ queryKey: launchStatusKey, queryFn: launchStatus, staleTime: 0 }),
+    store: (status: LaunchStatus) => client.setQueryData(launchStatusKey, status),
+  };
+}
+
+/** The player's account: the one Deadlock ran with, before that the one signed in to Steam. */
+export function useOwnAccountId(): number | null {
+  const game = useGameState();
+  const played = game?.localAccountId ?? null;
+  const steam = useQuery({ queryKey: launchStatusKey, queryFn: launchStatus, enabled: game != null && played == null, staleTime: Infinity });
+  return played ?? steam.data?.accountId ?? null;
 }
 
 /** The enemy team from the build loader mod, read in game; empty until the mod reports it. */

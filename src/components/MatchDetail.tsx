@@ -466,7 +466,7 @@ function FollowedBuild({
             counter items bought
           </span>
         )}
-        <span>{record.loaded ? "Loaded into the game" : "Not loaded by the build loader"}</span>
+        <span>{record.loaded ? "Loaded into the game" : "Not loaded by the in-game mod"}</span>
       </p>
       <div className="followed-build">
         {sections.map((s) => (

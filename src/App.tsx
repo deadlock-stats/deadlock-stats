@@ -8,7 +8,7 @@ import { NO_TEAMS, type Teams } from "./components/TeamPicker";
 import { TitleBar } from "./components/TitleBar";
 import { Icon, LogoMark, type IconName } from "./components/ui";
 import { useRecorderState } from "./lib/recordingData";
-import { phaseText, useGameState, useSettingsQuery, useTauriEvent } from "./lib/live";
+import { phaseText, useGameState, useOwnAccountId, useSettingsQuery, useTauriEvent } from "./lib/live";
 import { defaultFilters, type Filters } from "./lib/filters";
 import { LivePage, type BuildPreset } from "./pages/Live";
 import type { ProfileSection } from "./pages/Profile";
@@ -83,15 +83,16 @@ function FirstStart() {
       </div>
     );
   }
-  return <MainWindow />;
+  // Straight from the setup, the own profile: there is something to see without a match.
+  return <MainWindow start={forced === false ? "profile" : "live"} />;
 }
 
-function MainWindow() {
+function MainWindow({ start }: { start: PageId }) {
   const game = useGameState();
   const recorder = useRecorderState();
   const inMatch = game?.phase === "InMatch" || game?.phase === "MatchIntro";
-  const [page, setPage] = useState<PageId>("live");
-  const ownAccountId = game?.localAccountId ?? null;
+  const [page, setPage] = useState<PageId>(start);
+  const ownAccountId = useOwnAccountId();
   /** The player on the profile page; null for the own profile. */
   const [profileAccount, setProfileAccount] = useState<number | null>(null);
   const [profileSection, setProfileSection] = useState<ProfileSection>("overview");

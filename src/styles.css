@@ -793,27 +793,23 @@ button.hero-line:focus-visible { outline: 2px solid var(--gold); outline-offset:
 .closest-grid { display: flex; flex-direction: column; gap: 10px; }
 
 
-/* First-start setup: one step at a time, in the full window */
+/* First-start setup: one page in the full window */
 .setup-shell { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh; }
-.setup { overflow: auto; padding: 8px 28px 40px; }
-.setup-col { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
-.setup-head { display: flex; align-items: center; gap: 14px; }
-.setup-head h1 { margin: 0; font-family: var(--font-display); font-size: 32px; font-weight: 750; letter-spacing: 0.01em; line-height: 1.1; }
-.setup-head p { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-sm); }
-.setup-skip { margin-left: auto; }
-.setup-progress { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.setup-progress button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 0 0; border: 0; border-top: 2px solid var(--line-strong); background: none; color: var(--faint); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
-.setup-progress button:hover { color: var(--text); }
-.setup-progress .done button { border-top-color: var(--good); color: var(--muted); }
-.setup-progress .current button { border-top-color: var(--gold); color: var(--text); font-weight: 600; }
-.setup-num { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 50%; background: var(--panel-3); font-size: var(--fs-xs); }
-.setup-progress .done .setup-num { background: #5ccb8b26; color: var(--good); }
-.setup-progress .current .setup-num { background: var(--gold); color: var(--gold-ink); }
-.setup-step { display: flex; flex-direction: column; gap: 14px; }
-.setup-step h2 { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: 0.01em; }
-.setup-intro { margin: -6px 0 0; color: var(--muted); max-width: 62ch; }
-.setup-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 4px; }
-@media (max-width: 760px) { .setup-progress button span:last-child { display: none; } }
+.setup { display: grid; overflow: auto; padding: 8px 28px 40px; }
+.setup-col { width: 100%; max-width: 620px; margin: auto; display: flex; flex-direction: column; gap: 24px; }
+.setup-head { display: flex; align-items: center; gap: 16px; }
+.setup-head > div { min-width: 0; }
+.setup-head h1 { margin: 0; font-family: var(--font-display); font-size: 32px; font-weight: 750; letter-spacing: 0.01em; line-height: 1.1; overflow-wrap: anywhere; }
+/* As tall as its text, so nothing moves when rank and matches arrive. */
+.setup-head p { display: flex; align-items: center; gap: 14px; min-height: 22px; margin: 4px 0 0; color: var(--muted); font-size: var(--fs-sm); }
+.setup-avatar { width: 48px; height: 48px; flex: none; border-radius: var(--r-ctl); }
+.setup-choices { border-bottom: 1px solid var(--line); }
+.setup-choice { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.setup-choice.done { cursor: default; }
+.setup-choice input { width: 16px; height: 16px; margin: 0; }
+.setup-choice .icon { color: var(--good); }
+.setup-choice strong { display: block; font-weight: 600; }
+.setup-foot { display: flex; justify-content: flex-end; }
 
 /* GitHub profile pictures in the team dialog; the first letter shows until the image loads */
 .avatar { position: relative; display: grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; background: var(--panel-3); border: 1px solid var(--line-strong); }
