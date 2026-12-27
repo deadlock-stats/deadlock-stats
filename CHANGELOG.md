@@ -1,23 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.3.6 (2026-12-28)
 
-- **Fast match details, new (Windows):** items, places and the map replay of a match often took hours, because deadlock-api.com lacked the match's download key. After a match, the app now reads that key from Deadlock's memory and sends it there. Never during a match. On by default, unless you had turned match reports off. One switch for both, in Settings and in the setup.
-- **Highlights:** the best scenes of a recorded match, up to three, below the video and in the Clips tab. Several kills in a row and team fights you won, once the match is on deadlock-api.com. One click plays a scene, one saves it as a clip.
-- **Recording:** the game's sound no longer crackles. Small pieces of it were missing all through a recording made with sound from the game only. Older recordings stay as they are.
-- **Kills and deaths in recordings:** shown once the match is on deadlock-api.com, at the right moment. Before, they could be minutes late. Assists have no exact time there, so they are gone.
+- **Fast match details, new (Windows):** items, places and the map replay are usually there within minutes of a match. Before, it often took hours, because deadlock-api.com lacked the match's download key. After a match, never during one, the app reads that key from Deadlock's memory and sends it there. On by default, unless you had turned match reports off. One switch for both, in Settings and in the setup.
+- **Highlights, new:** up to three of the best scenes of a recorded match, below the video and in the Clips tab: several kills in a row and team fights you won. One click plays a scene, one saves it as a clip.
+- **Recording:** the game's sound no longer crackles when you record sound from the game only. Older recordings stay as they are.
+- **Kills and deaths in recordings:** at the right moment, once the match is on deadlock-api.com. Before, they could be minutes late. Assists have no exact time there, so they are gone.
 - **Less memory:** closed to the tray, the app needs about 20 MB instead of 210 MB. The window comes back when you open it or start Deadlock. An open window needs less as well.
-- **Faster leaderboard:** loads in about 4 seconds instead of 20, with newer places. It lists players with a ranked match in the last 30 days.
+- **Faster leaderboard:** the last list is there at once, with its time, while the new one loads. Only the very first load can still take up to 20 seconds. The list shows players with a ranked match in the last 30 days, because the whole season often took deadlock-api.com too long.
+- **Performance:** Summary opens with the answer: better, worse or steady, with your grade and your rank over your last matches. The Trend tab is gone.
 - **Overlay:** the pin button is gone. One click on it put the overlay behind the game, out of reach.
-- **Leaderboard:** when deadlock-api.com does not answer, the list you have stays on screen with its time, and the app tries again by itself.
-- **Clearer error:** a server that does not answer is no longer called "Too many requests".
-- **Loaded numbers stay:** when only a refresh fails, the page keeps what it has instead of showing an error.
-- **Counters in the in-game build:** if they could not be loaded, the app asks again and adds them, as long as the game has not loaded the build yet.
-- **Recording:** if Deadlock moves to another monitor, the recording goes on there as a second video. Before, it kept filming the old monitor.
-- **Smaller fixes:** Escape in the search or a menu no longer closes the match behind it. A missing player list says why.
 - **Uninstall:** Settings has a button that removes the app and the in-game mod, after asking. Your videos stay, and your settings unless you tick the box.
-- **Performance:** the Trend tab is gone. Summary now opens with the answer: better, worse or steady, with your grade and your rank over your last matches.
-- **Recordings:** a video that breaks, for example when leaving full screen, loads again and goes on from the same moment.
+- **Two monitors:** if Deadlock moves to the other one, the recording goes on there as a second video. Before, it kept filming the old monitor.
+- **Counters in the in-game build:** if they could not be loaded, the app asks again and adds them, as long as the game has not loaded the build yet.
+- **Smaller fixes:** a video that breaks loads again and goes on from the same moment. When a refresh fails, the page keeps the numbers it has. Escape in the search or a menu no longer closes the match behind it. Errors say what went wrong.
 
 ## 0.3.5 (2026-12-27)
 
