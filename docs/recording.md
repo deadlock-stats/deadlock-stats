@@ -17,7 +17,7 @@ Built on 2026-12-23, after the research from 2026-12-22. It works without Overwo
 | Picture | DXGI desktop duplication | The monitor's image from Windows, cut to the game's window. While another window is in front, the last picture stays and the sound is silent. |
 | Video | Media Foundation, hardware H.264 | Scaled and encoded on the graphics card. No software fallback: it would cost the game too much. |
 | File | Fragmented MP4 while recording, finished in place afterwards | If the app or PC dies, the next start repairs the file. |
-| Sound | WASAPI process loopback, or everything the PC plays, plus the microphone | One mixed track. |
+| Sound | WASAPI process loopback, or everything the PC plays, plus the microphone | One mixed track. Of the game alone Windows keeps only the last 30 ms, whatever buffer is asked for, so a thread of its own fetches it every 5 ms. |
 | Overlay | `WDA_EXCLUDEFROMCAPTURE` | Only set while recording, and only when the user wants the overlay left out. |
 | Clips | Cut at keyframes, no re-encoding | Almost instant. A clip can start up to about 2 s early. |
 | Playback | Own `recording` protocol | Hands the page parts of at most 2 MB, and only files the app has in its list. |
