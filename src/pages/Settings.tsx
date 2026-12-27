@@ -5,6 +5,7 @@ import { PageTabs } from "../components/SubjectHead";
 import { ErrorNote, Note, Panel } from "../components/ui";
 import { AddonsWarning } from "../components/AddonsWarning";
 import { FullscreenWarning } from "../components/FullscreenWarning";
+import { UninstallDialog } from "../components/UninstallDialog";
 import { RecordingSettingsPanels } from "../components/RecordingSettings";
 import { HotkeyRow, useRun, type PanelProps } from "../components/settingsParts";
 import { errorText } from "../lib/format";
@@ -446,6 +447,7 @@ export type SettingsSection = (typeof TABS)[number]["id"];
 export function SettingsPage({ section, onSection }: { section: SettingsSection; onSection: (section: SettingsSection) => void }) {
   const { view, setView, error, setError } = useSettingsPanel();
   const props = { view, onView: setView, onError: setError };
+  const [uninstalling, setUninstalling] = useState(false);
 
   return (
     <>
@@ -455,11 +457,19 @@ export function SettingsPage({ section, onSection }: { section: SettingsSection;
         onChange={onSection}
         label="Settings"
         aside={
-          <button className="btn ghost tiny" type="button" onClick={() => window.dispatchEvent(new Event("deadlock-stats:setup"))}>
-            Run setup again
-          </button>
+          <div className="row nowrap">
+            <button className="btn ghost tiny" type="button" onClick={() => window.dispatchEvent(new Event("deadlock-stats:setup"))}>
+              Run setup again
+            </button>
+            {view?.canUninstall && (
+              <button className="btn danger tiny" type="button" onClick={() => setUninstalling(true)}>
+                Uninstall
+              </button>
+            )}
+          </div>
         }
       />
+      {uninstalling && view && <UninstallDialog view={view} onClose={() => setUninstalling(false)} />}
       {error && <ErrorNote error={error} />}
       <div className="settings">
         {section === "general" && (

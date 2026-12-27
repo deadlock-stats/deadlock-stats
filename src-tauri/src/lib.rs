@@ -26,6 +26,7 @@ pub mod settings;
 pub mod souls;
 pub mod statcache;
 pub mod steam;
+mod uninstall;
 
 use api::{ApiClient, ApiError};
 use autoload::AutoLoad;
@@ -347,6 +348,8 @@ struct SettingsView {
     recording: recording::RecordingSettings,
     /// Where recordings go right now.
     recording_folder: String,
+    /// The app was installed and can remove itself.
+    can_uninstall: bool,
 }
 
 fn settings_view(state: &AppState) -> SettingsView {
@@ -377,6 +380,7 @@ fn settings_view(state: &AppState) -> SettingsView {
         hotkeys: state.hotkey_status.lock().expect("lock").clone(),
         recording: state.recorder.settings(),
         recording_folder: state.recorder.folder().display().to_string(),
+        can_uninstall: uninstall::uninstaller().is_some(),
     }
 }
 
@@ -450,6 +454,22 @@ async fn remove_build_mod(state: State<'_, AppState>) -> Result<SettingsView, St
     let status = buildmod::remove(&game, state.autoload.auto())?;
     *state.build_mod.lock().expect("lock") = status;
     Ok(settings_view(&state))
+}
+
+/// Removes the in-game mod and the app (the player's confirmed click); `delete_data` takes the settings along.
+#[tauri::command]
+async fn uninstall_app(app: AppHandle, state: State<'_, AppState>, delete_data: bool) -> Result<(), String> {
+    let uninstaller = uninstall::uninstaller().ok_or("The uninstaller was not found. Use Windows' list of installed apps.")?;
+    if tauri::async_runtime::spawn_blocking(launchoptions::game_running).await.map_err(|e| e.to_string())? {
+        return Err("Close Deadlock first.".into());
+    }
+    if let Some(game) = state.game_path.read().await.clone() {
+        *state.build_mod.lock().expect("lock") = buildmod::remove(&game, state.autoload.auto())?;
+    }
+    uninstall::start(&uninstaller, delete_data).map_err(|e| format!("The uninstaller did not start: {e}"))?;
+    log_line(format_args!("[app] uninstalling, settings {}", if delete_data { "deleted" } else { "kept" }));
+    app.exit(0);
+    Ok(())
 }
 
 /// Adds `Game citadel/addons` to gameinfo.gi so Deadlock loads mods again (the player's click).
@@ -1043,6 +1063,7 @@ pub fn run() {
             install_build_mod,
             set_hotkey,
             remove_build_mod,
+            uninstall_app,
             enable_addons,
             offer_live_build,
             open_overlay,

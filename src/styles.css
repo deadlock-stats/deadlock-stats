@@ -159,6 +159,8 @@ a { color: var(--gold); text-underline-offset: 3px; }
 
 /* ---------- Team dialog ---------- */
 .dialog { width: min(560px, calc(100vw - 48px)); max-height: calc(100vh - 80px); padding: 0; border: 1px solid var(--line-strong); border-radius: var(--r-card); background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+.small-dialog { width: min(440px, calc(100vw - 48px)); margin: auto; }
+.small-dialog .dialog-foot { justify-content: flex-end; }
 .dialog::backdrop { background: #0b0a09b3; }
 .dialog-head { display: flex; align-items: center; gap: 14px; padding: 18px 18px 6px; }
 .dialog-head h2 { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 750; letter-spacing: 0.01em; }
@@ -273,6 +275,10 @@ main > * + .note { margin-top: 16px; }
 /* Faded gold reads as a dirty button; a disabled one steps back instead. */
 .btn.primary:disabled { background: var(--panel-2); border-color: var(--line-strong); color: var(--muted); opacity: 0.7; }
 .btn.primary.done { background: var(--good); border-color: var(--good); color: var(--good-ink); }
+.btn.danger { background: transparent; border-color: var(--bad); color: var(--bad); }
+.btn.danger:hover { background: #ef6b611f; }
+.dialog .btn.danger { background: var(--bad); color: var(--bg); font-weight: 600; }
+.dialog .btn.danger:hover { background: #f58a81; }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
 .btn.ghost:hover { background: var(--panel-3); color: var(--text); }
 .btn.tiny { height: 26px; padding: 0 9px; font-size: var(--fs-sm); font-weight: 500; gap: 5px; border-radius: var(--r-sm); }

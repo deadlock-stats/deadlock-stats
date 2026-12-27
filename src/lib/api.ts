@@ -626,6 +626,8 @@ export type SettingsView = {
   recording: RecordingSettings;
   /** Where recordings go right now. */
   recordingFolder: string;
+  /** The app was installed and can remove itself; false on Linux. */
+  canUninstall: boolean;
   autostart: boolean;
   /** Install a new version when the app starts. */
   autoUpdate: boolean;

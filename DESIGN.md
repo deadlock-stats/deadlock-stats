@@ -275,7 +275,7 @@ The palette is a warm charcoal ledger lit by one pale gold. A small set of seman
 
 ### Tertiary
 - **Win Green** (good): Win rates more than 1 point above 50%, positive deltas beyond half a point, the Win result, the live badge and live status dot, a done line of the setup, and the copied state of the primary button.
-- **Loss Red** (bad): Win rates more than 1 point below 50%, negative deltas beyond half a point, the Loss result, error notes, the F tier, the enemy picker state, the counter column rule, and the danger state of the enemy ledger (win rate and "Strong on hero" tag).
+- **Loss Red** (bad): Win rates more than 1 point below 50%, negative deltas beyond half a point, the Loss result, error notes, the F tier, the enemy picker state, the Uninstall button, the counter column rule, and the danger state of the enemy ledger (win rate and "Strong on hero" tag).
 - **Caution Amber** (warn): Warning notes only (8% fill, 27% border, full-strength icon).
 - **Tier ramp**: S is Lamplight Gold, A **Polished Brass** (tier-a), B **Bronze** (tier-b), C Ash (faint), D **Rust** (tier-d), F Loss Red. Tier chips fill with their colour at 16% and print the letter in it; tier rows fill the label column at 14% over Panel.
 - **Slot colours** (slot-weapon, slot-vitality, slot-spirit, each with an `-edge` border): Item tiles use their in-game shop category colours, a burnt orange, a moss green and a violet, with a lighter edge. These are game facts, not brand colours.

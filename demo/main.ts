@@ -25,7 +25,7 @@ const settings: Record<string, unknown> = {
   buildMod: { state: "installed", file: "pak01_dir.vpk", addons: "enabled" }, autoLoad: false, autoOverlay: true, gameFullscreen: false, mpo: { off: false, needsRestart: false },
   hotkeyOverlay: "Ctrl+Shift+O", hotkeyOverlayClose: "Ctrl+Shift+X", hotkeys: [],
   recording: { enabled: false, maxHeight: 1080, fps: 60, mbit: 12, sound: "game", microphone: false, overlayInVideo: false, hotkeyMark: "F9", folder: null, limits: { count: null, days: 14, gigabytes: 50 } },
-  recordingFolder: "C:\\Videos\\Deadlock Stats", autostart: false, autoUpdate: true, background: true, showLive: true, setupDone: true,
+  recordingFolder: "C:\\Videos\\Deadlock Stats", autostart: false, autoUpdate: true, background: true, showLive: true, setupDone: true, canUninstall: true,
 };
 const change = (patch: Record<string, unknown>) => ({ ...Object.assign(settings, patch) });
 
