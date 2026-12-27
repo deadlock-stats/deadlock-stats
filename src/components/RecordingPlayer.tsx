@@ -16,6 +16,8 @@ const LEAD_IN_S = 8;
 /** What a new clip takes in around the current moment. */
 const CLIP_BEFORE_S = 15;
 const CLIP_AFTER_S = 5;
+/** A video that breaks again this soon after loading it anew cannot be played. */
+const GIVE_UP_WITHIN_MS = 5000;
 const NOT_THERE_YET = "Map and objectives follow once the match is on deadlock-api.com.";
 const KINDS: { kind: MomentKind; label: string }[] = [
   { kind: "mark", label: "Marks" },
@@ -185,6 +187,23 @@ export function RecordingPlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the id alone names the file
   }, [video.id]);
 
+  // The browser can lose the graphics card's decoder, for example when leaving full screen. That breaks
+  // the element, not the video: loaded anew, it goes on from the same moment.
+  const reloadedAt = useRef(-Infinity);
+  const reload = () => {
+    const v = el.current;
+    if (!v) return;
+    if (performance.now() - reloadedAt.current < GIVE_UP_WITHIN_MS) {
+      setFailed(true);
+      return;
+    }
+    reloadedAt.current = performance.now();
+    const at = v.currentTime;
+    v.src = videoSrc(video);
+    v.currentTime = at;
+    if (playing) v.play().catch(() => {});
+  };
+
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
     const on = e.target;
@@ -274,7 +293,7 @@ export function RecordingPlayer({
             e.currentTarget.playbackRate = speed;
             e.currentTarget.volume = volume;
           }}
-          onError={() => setFailed(true)}
+          onError={reload}
         />
         {mapView.on &&
           (map && match ? (
