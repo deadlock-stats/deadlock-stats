@@ -26,10 +26,10 @@ export type RecordingChange = { keep?: boolean; matchId?: number; shiftS?: numbe
 
 export const changeRecording = (id: string, change: RecordingChange) => call("change_recording", { id, change });
 
-// Without the Steam fallback: opening a video must not use the API's scarce Steam budget.
-const fetchMatch = (matchId: number | null) => apiGet(`/v1/matches/${matchId}/metadata${query({ disable_steam: "true" })}`, matchMetadataSchema);
+/** Without the Steam fallback: opening a match must not use the API's scarce Steam budget. */
+export const fetchMatch = (matchId: number | null) => apiGet(`/v1/matches/${matchId}/metadata${query({ disable_steam: "true" })}`, matchMetadataSchema);
 
-/** What happened in the match of a video. */
+/** A match's details. */
 export const matchQuery = (matchId: number | null) =>
   queryOptions({
     queryKey: ["match-metadata", matchId],

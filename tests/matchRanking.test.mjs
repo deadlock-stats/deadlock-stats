@@ -1,7 +1,7 @@
 // Run with: pnpm test:web
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rankPlayers } from "../src/lib/matchRanking.ts";
+import { ownMatch, rankPlayers } from "../src/lib/matchRanking.ts";
 
 const spread = (p50) => Object.fromEntries([["avg", p50], ...[1, 5, 10, 25, 50, 75, 90, 95, 99].map((p) => [`percentile${p}`, (p50 * (50 + p)) / 100])]);
 /** 30 minutes long on average; `scale` makes a hero that usually has more of everything. */
@@ -34,4 +34,11 @@ test("a hero without a gun has a place, one without numbers has none", () => {
   const places = rankPlayers([player(1, 1), player(2, 1.3, noGun), player(9, 1.4)], match, bench);
   assert.equal(places.get(2).place, 1);
   assert.equal(places.size, 2);
+});
+
+test("a match that just arrived gives the player's own numbers, unless it does not count", () => {
+  const players = [{ ...player(1, 1), account_id: 5 }, { ...player(2, 1.3), account_id: 6 }];
+  assert.deepEqual([ownMatch({ ...match, players }, 6)].map((m) => [m.matchId, m.heroId, m.laneSouls, m.heroDamage]), [[7, 2, 6000, 31200]]);
+  assert.equal(ownMatch({ ...match, players }, 9), null);
+  assert.equal(ownMatch({ ...match, players, not_scored: true }, 6), null);
 });

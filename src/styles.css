@@ -320,7 +320,7 @@ main > * + .note { margin-top: 16px; }
 .btn.hotkey { min-width: 132px; justify-content: center; font-variant-numeric: tabular-nums; }
 .btn.hotkey.listening { border-color: var(--gold); color: var(--gold); }
 .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
-.check input { margin-top: 3px; width: 16px; height: 16px; }
+.check input { flex: none; margin-top: 3px; width: 16px; height: 16px; }
 
 /* ---------- Tables ---------- */
 table { width: 100%; border-collapse: collapse; }

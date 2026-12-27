@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiCallError, apiGet, call, matchMetadataSchema, query, type Hero, type Item, type RecommendedBuildRecord } from "../lib/api";
+import { ApiCallError, call, type Hero, type Item, type RecommendedBuildRecord } from "../lib/api";
 import { useLocalMatches, useOwnAccountId, useSteamProfiles } from "../lib/live";
 import { rankNameOf, shopItemIndex, useItems, useRanks } from "../lib/assets";
 import { BUILD_SECTIONS, PHASES } from "../lib/buildSelection";
@@ -21,6 +21,7 @@ import {
   type Purchase,
 } from "../lib/matchDetail";
 import { isBrawl } from "../lib/matchEnd";
+import { matchQuery } from "../lib/recordingData";
 import { LANE_END_S } from "../lib/phases";
 import { shortSouls } from "../lib/souls";
 import { useMatchRanking } from "../lib/strengthsData";
@@ -62,12 +63,7 @@ export function MatchDetail({
   const items = useItems();
   const itemById = shopItemIndex(items.data);
   const itemByClass = useMemo(() => new Map((items.data ?? []).map((i) => [(i.class_name ?? "").toLowerCase(), i])), [items.data]);
-  const meta = useQuery({
-    queryKey: ["match-metadata", matchId],
-    // Without the Steam fallback: opening a match must not use the API's scarce Steam budget.
-    queryFn: () => apiGet(`/v1/matches/${matchId}/metadata${query({ disable_steam: "true" })}`, matchMetadataSchema),
-    staleTime: Infinity,
-  });
+  const meta = useQuery(matchQuery(matchId));
   const recommended = useQuery({
     queryKey: ["recommended-build", matchId],
     queryFn: () => call<RecommendedBuildRecord | null>("recommended_build", { matchId }),

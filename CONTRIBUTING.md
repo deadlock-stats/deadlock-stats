@@ -96,6 +96,7 @@ Reads:
 - `console.log` in the game folder, `gameinfo.gi`, and the game's hero name translations
 - Steam's `libraryfolders.vdf`, `loginusers.vdf`, and Deadlock's launch options in `localconfig.vdf`
 - Deadlock's display settings, `video.txt` in Steam's `userdata` folder, to warn when full screen hides the overlay
+- Deadlock's memory, on Windows, after a match and never during one, for that match's download key (`salts.rs`); off with "Fast match details" in Settings
 
 Writes outside its own folder, each on the user's click and the two edits after a backup:
 
@@ -113,7 +114,7 @@ Without a click each time, once recording is turned on: recordings and clips, in
 
 Contacts:
 
-- `api.deadlock-api.com` for all match data, and `assets-bucket.deadlock-api.com` for game images
+- `api.deadlock-api.com` for all match data, match reports and download keys, and `assets-bucket.deadlock-api.com` for game images
 - Steam's avatar servers for profile pictures
 - this repository's GitHub releases for updates; `api.github.com` and `avatars.githubusercontent.com` when the team dialog opens
 

@@ -10,7 +10,7 @@ import { RecordingSettingsPanels } from "../components/RecordingSettings";
 import { HotkeyRow, useRun, type PanelProps } from "../components/settingsParts";
 import { errorText } from "../lib/format";
 import { modPresent, settingsViewKey, useSettingsQuery } from "../lib/live";
-import { WINDOWS } from "../lib/platform";
+import { FAST_DETAILS_HINT, WINDOWS } from "../lib/platform";
 import { checkForUpdate, installUpdate, useUpdateState } from "../lib/updater";
 import { getVersion } from "@tauri-apps/api/app";
 
@@ -256,15 +256,6 @@ function Toggle({
   );
 }
 
-/** A settings panel with one checkbox. */
-function TogglePanel({ title, ...props }: React.ComponentProps<typeof Toggle> & { title: string }) {
-  return (
-    <Panel title={title}>
-      <Toggle {...props} />
-    </Panel>
-  );
-}
-
 function AutoUpdateToggle(props: PanelProps) {
   return (
     <Toggle
@@ -417,14 +408,15 @@ export function OverlayHotkeysPanel(props: PanelProps) {
 
 function ReportPanel(props: PanelProps) {
   return (
-    <TogglePanel
-      {...props}
-      title="Match reports"
-      label="Report finished matches to deadlock-api.com"
-      hint="They show up sooner. Only the match ID is sent."
-      checked={props.view?.reportMatches ?? true}
-      command="set_report_matches"
-    />
+    <Panel title="Matches">
+      <Toggle
+        {...props}
+        label="Fast match details"
+        hint={FAST_DETAILS_HINT}
+        checked={props.view?.reportMatches ?? true}
+        command="set_report_matches"
+      />
+    </Panel>
   );
 }
 

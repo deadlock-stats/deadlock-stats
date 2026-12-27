@@ -22,7 +22,7 @@ Deadlock Stats shows public Deadlock statistics where they help a decision: the 
 ## Positioning
 
 - No Overwolf and no other overlay SDK.
-- It never touches the game process: no memory reading, injection or hooking. It reads the game's `console.log` and Steam's library files and calls `api.deadlock-api.com`. Its only file in the game folder is the optional build loader mod, which the player installs and removes in Settings. When a game update switches mods off in `gameinfo.gi`, it says so and puts the one addons line back on the player's click.
+- It stays out of the game process during a match: no memory reading then, and no injection, hooking or input simulation ever. After a match it reads that match's download key from Deadlock's memory, so details arrive sooner; one switch in Settings turns it off (Windows only). It reads the game's `console.log` and Steam's library files and calls `api.deadlock-api.com`. Its only file in the game folder is the optional build loader mod, which the player installs and removes in Settings. When a game update switches mods off in `gameinfo.gi`, it says so and puts the one addons line back on the player's click.
 - The build is built for this enemy team, not a generic tier build, and it reaches the game through the game's own "paste build" button: pressed by the player, or by the optional build loader mod, which the player installs from Settings. The build code is written locally; nothing is published.
 - Match recording is optional and off by default. The picture comes from Windows, never from the game process, and recordings and clips are saved only on the user's computer, never uploaded.
 - No accounts, no login, no backend, no telemetry.

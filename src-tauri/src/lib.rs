@@ -22,6 +22,7 @@ pub mod matches;
 pub mod mpo;
 pub mod recording;
 pub mod roster;
+pub mod salts;
 pub mod settings;
 pub mod souls;
 pub mod statcache;
@@ -956,6 +957,7 @@ pub fn run() {
                             known: false,
                             reports: 0,
                             last_report_at: None,
+                            salts_sent: false,
                             end,
                         };
                         if store.record(entry).await {
@@ -1010,6 +1012,14 @@ pub fn run() {
                 local_matches.clone(),
                 move || reporter_flag.load(Ordering::Relaxed),
                 move || emit_local_matches(reporter_handle.clone(), reporter_store.clone()),
+            ));
+
+            #[cfg(windows)]
+            tauri::async_runtime::spawn(matches::run_salts(
+                api.clone(),
+                local_matches.clone(),
+                game_state.clone(),
+                report_matches.clone(),
             ));
 
             tauri::async_runtime::spawn(auto_overlay.clone().follow(app.handle().clone()));

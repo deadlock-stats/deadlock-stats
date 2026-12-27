@@ -31,7 +31,7 @@ Some calls are scarce for everyone on the user's IP:
 
 - Requests carry only what the endpoint needs: account IDs of players in the user's match, hero and item IDs, match IDs.
 - No personal data in URLs beyond those IDs, no logging of player names to disk, no upload of the user's files.
-- Match reporting sends only the match ID and can be turned off in Settings.
+- "Fast match details" sends a finished match's ID, on Windows also its server number and download key, with `deadlock-stats` as the username, never the player's account. One switch in Settings turns all of it off (`report_matches`).
 
 ## When the API changes
 

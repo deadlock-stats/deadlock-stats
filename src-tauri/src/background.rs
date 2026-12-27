@@ -8,7 +8,7 @@
 //! and unseen when Deadlock starts, because the page works out the build for the game.
 
 #[cfg(windows)]
-pub use platform::{follow, hide, hold, is_on, is_unloaded, match_started, open, set};
+pub use platform::{follow, game_window, hide, hold, is_on, is_unloaded, match_started, open, set};
 
 #[cfg(windows)]
 mod platform {
@@ -208,7 +208,7 @@ mod platform {
     }
 
     /// Deadlock's window, also while another one is in front. A folder of that name does not count.
-    fn game_window() -> Option<HWND> {
+    pub fn game_window() -> Option<HWND> {
         let mut last = None;
         loop {
             // SAFETY: the title is a constant; the buffer is valid for its length.

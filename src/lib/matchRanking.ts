@@ -41,6 +41,12 @@ export function strengthMatch(p: RankedPlayer, match: Match): StrengthMatch {
   };
 }
 
+/** The player's own numbers from a match's details; null where the match does not count. */
+export function ownMatch(match: Match & { not_scored?: boolean | null; players: (RankedPlayer & { account_id: number })[] }, accountId: number): StrengthMatch | null {
+  const me = match.players.find((p) => p.account_id === accountId);
+  return me && !match.not_scored ? strengthMatch(me, match) : null;
+}
+
 /** Everyone's place by hero (each plays once per match), 1 the best. Who cannot be read has none. */
 export function rankPlayers(players: RankedPlayer[], match: Match, bench: Benchmark): Map<number, Place> {
   const graded = players.flatMap((p) => {

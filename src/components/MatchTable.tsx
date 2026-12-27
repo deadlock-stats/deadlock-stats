@@ -1,4 +1,4 @@
-import type { Hero, MatchEnd, MatchHistoryEntry } from "../lib/api";
+import type { Hero, MatchEnd, MatchHistoryEntry, MatchInfo } from "../lib/api";
 import { duration, timeAgo } from "../lib/format";
 import { ownEnd } from "../lib/matchEnd";
 import { endedEarly } from "../lib/matchLength";
@@ -46,6 +46,25 @@ export function fromHistory(m: MatchHistoryEntry): MatchRow {
     netWorth: m.net_worth,
     mode: modeOfHistory(m.match_mode, m.game_mode),
     source: "history",
+  };
+}
+
+/** A match the history does not list yet, from its own details; null when the player is not in it. */
+export function fromDetails(m: MatchInfo, accountId: number): MatchRow | null {
+  const me = m.players.find((p) => p.account_id === accountId);
+  if (!me) return null;
+  return {
+    matchId: m.match_id,
+    heroId: me.hero_id,
+    startTime: m.start_time,
+    durationS: m.duration_s,
+    won: m.winning_team === me.team,
+    kills: me.kills,
+    deaths: me.deaths,
+    assists: me.assists,
+    netWorth: me.net_worth,
+    mode: modeOfHistory(m.match_mode, m.game_mode),
+    source: "fresh",
   };
 }
 

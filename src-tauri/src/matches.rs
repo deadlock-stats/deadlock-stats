@@ -7,11 +7,15 @@
 //! GPL-3.0); this is a new implementation on top of the app's own API client.
 
 use crate::api::ApiClient;
+use crate::log::state::{GamePhase, GameState};
 use crate::matchend::MatchEnd;
+use crate::salts::{self, Salts, Wanted};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
-use tokio::sync::Mutex;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+use tokio::sync::{Mutex, RwLock};
 
 const FILE_NAME: &str = "local_matches.json";
 const KEEP: usize = 100;
@@ -21,6 +25,12 @@ const KEEP_END: usize = 20;
 const REPORT_WINDOW_S: u64 = 48 * 3600;
 /// When a player never connects, the game gives up after about two minutes of waiting.
 const CANCELLED_S: u64 = 5 * 60;
+/// Deadlock has the download key 11 s after the lobby closed (match of 2026-12-27).
+const SALTS_AFTER_S: u64 = 15;
+/// It is looked for again this many seconds after each try, in case Valve was slow.
+const SALTS_AGAIN_S: [u64; 3] = [60, 180, 600];
+/// Deadlock keeps the key until it is closed, so a match right after another does not lose it.
+const SALTS_WINDOW_S: u64 = 3 * 3600;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -38,6 +48,9 @@ pub struct LocalMatch {
     pub reports: u32,
     #[serde(default)]
     pub last_report_at: Option<u64>,
+    /// Its download key was handed to deadlock-api.com (`salts`).
+    #[serde(default)]
+    pub salts_sent: bool,
     /// What the game showed at the end, until the API has the match. Only with the build loader.
     #[serde(default)]
     pub end: Option<MatchEnd>,
@@ -139,10 +152,36 @@ impl LocalMatches {
             .filter(|m| !m.known && now.saturating_sub(m.ended_at) < REPORT_WINDOW_S)
             .filter(|m| match m.last_report_at {
                 None => true,
-                Some(last) => now.saturating_sub(last) >= backoff_s(m.reports),
+                Some(last) => now.saturating_sub(last) >= backoff_s(m.reports, m.salts_sent),
             })
             .map(|m| m.match_id)
             .collect()
+    }
+
+    /// Matches whose download key deadlock-api.com still needs, with their times.
+    async fn without_salts(&self, now: u64) -> Vec<Wanted> {
+        self.matches
+            .lock()
+            .await
+            .iter()
+            .filter(|m| !m.known && !m.salts_sent && now.saturating_sub(m.ended_at) < SALTS_WINDOW_S)
+            .filter_map(|m| Some(Wanted { match_id: m.match_id, started_at: m.started_at?, ended_at: m.ended_at }))
+            .collect()
+    }
+
+    /// Those of `ids` whose download key was handed over.
+    async fn with_salts(&self, ids: &[u64]) -> Vec<u64> {
+        self.matches.lock().await.iter().filter(|m| m.salts_sent && ids.contains(&m.match_id)).map(|m| m.match_id).collect()
+    }
+
+    /// The next report then asks right away whether the match has arrived.
+    async fn salts_sent(&self, ids: &[u64]) {
+        let mut matches = self.matches.lock().await;
+        for m in matches.iter_mut().filter(|m| ids.contains(&m.match_id)) {
+            m.salts_sent = true;
+            m.reports = 0;
+        }
+        self.save(&matches);
     }
 
     async fn mark(&self, reported: &[u64], known: &[u64], now: u64) -> bool {
@@ -167,10 +206,12 @@ impl LocalMatches {
     }
 }
 
-/// 2 min after the first report, then 10, 30 and every 60 minutes.
-fn backoff_s(reports: u32) -> u64 {
+/// 2 min after the first report, then 10, 30 and every 60 minutes. With its download key a match
+/// is there within minutes, so the first five follow every 2 min.
+fn backoff_s(reports: u32, salts_sent: bool) -> u64 {
     match reports {
         0 => 0,
+        2..=5 if salts_sent => 120,
         1 => 120,
         2 => 600,
         3 => 1800,
@@ -218,6 +259,12 @@ async fn report(api: &ApiClient, ids: &[u64]) -> Result<Vec<u64>, String> {
         .collect())
 }
 
+/// The bulk endpoint lists a match minutes after its details are there (match of 2026-12-27).
+/// The answer stays in the cache for the pages.
+async fn has_details(api: &ApiClient, id: u64) -> bool {
+    api.get_text(&format!("/v1/matches/{id}/metadata?disable_steam=true")).await.is_ok()
+}
+
 /// Looks for due matches every 45 seconds. `enabled` is read each round (settings toggle).
 pub async fn run_reporter(
     api: std::sync::Arc<ApiClient>,
@@ -237,7 +284,12 @@ pub async fn run_reporter(
             continue;
         }
         match report(&api, &due).await {
-            Ok(known) => {
+            Ok(mut known) => {
+                for id in store.with_salts(&due).await {
+                    if !known.contains(&id) && has_details(&api, id).await {
+                        known.push(id);
+                    }
+                }
                 if store.mark(&due, &known, now).await {
                     on_change();
                 }
@@ -245,6 +297,86 @@ pub async fn run_reporter(
             Err(error) => crate::log_line(format_args!("[matches] report failed: {error}")),
         }
     }
+}
+
+const SALTS_PATH: &str = "/v1/matches/salts";
+
+/// Deadlock runs and the player is neither in a match nor on the way into one.
+fn between_matches(phase: GamePhase) -> bool {
+    matches!(phase, GamePhase::MainMenu | GamePhase::Hideout | GamePhase::PartyHideout | GamePhase::InQueue | GamePhase::PostMatch)
+}
+
+fn salts_due(m: &Wanted, looked: Option<&(usize, u64)>, now: u64) -> bool {
+    match looked {
+        None => now >= m.ended_at + SALTS_AFTER_S,
+        Some(&(tries, last)) => SALTS_AGAIN_S.get(tries - 1).is_some_and(|wait| now >= last + wait),
+    }
+}
+
+/// Hands the download keys of just finished matches to deadlock-api.com. Deadlock is read only
+/// between matches; a match that begins meanwhile ends the reading.
+pub async fn run_salts(api: Arc<ApiClient>, store: Arc<LocalMatches>, game: Arc<RwLock<GameState>>, enabled: Arc<AtomicBool>) {
+    // How often each match's key was looked for since the app started, and when last.
+    let mut looked: std::collections::HashMap<u64, (usize, u64)> = std::collections::HashMap::new();
+    loop {
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        if !enabled.load(Ordering::Relaxed) || !between_matches(game.read().await.phase) {
+            continue;
+        }
+        let now = now_s();
+        let wanted = store.without_salts(now).await;
+        looked.retain(|id, _| wanted.iter().any(|m| m.match_id == *id));
+        if !wanted.iter().any(|m| salts_due(m, looked.get(&m.match_id), now)) {
+            continue;
+        }
+        let started = Instant::now();
+        let (of, state, on) = (wanted.clone(), game.clone(), enabled.clone());
+        let may_read = move || on.load(Ordering::Relaxed) && state.try_read().is_ok_and(|s| between_matches(s.phase));
+        let read = tauri::async_runtime::spawn_blocking(move || salts::read_game(&of, may_read)).await;
+        let ms = started.elapsed().as_millis();
+        let found = match read.unwrap_or_else(|e| Err(e.to_string())) {
+            Ok(None) => {
+                crate::log_line(format_args!("[salts] a match began -> stopped reading ({ms} ms)"));
+                continue;
+            }
+            Ok(Some(found)) => found,
+            Err(error) => {
+                crate::log_line(format_args!("[salts] reading failed: {error} ({ms} ms)"));
+                Vec::new()
+            }
+        };
+        for m in &wanted {
+            let tries = looked.entry(m.match_id).or_default();
+            *tries = (tries.0 + 1, now_s());
+        }
+        crate::log_line(format_args!("[salts] looked for {} matches -> {} found ({ms} ms)", wanted.len(), found.len()));
+        if found.is_empty() {
+            continue;
+        }
+        match send_salts(&api, &found).await {
+            Ok(()) => store.salts_sent(&found.iter().map(|s| s.match_id).collect::<Vec<_>>()).await,
+            Err(error) => crate::log_line(format_args!("[salts] sending failed: {error}")),
+        }
+    }
+}
+
+async fn send_salts(api: &ApiClient, salts: &[Salts]) -> Result<(), String> {
+    api.check_blocked(SALTS_PATH).await.map_err(|e| e.to_string())?;
+    let response = api
+        .post(SALTS_PATH)
+        .json(salts)
+        .timeout(Duration::from_secs(30))
+        .send()
+        .await
+        .map_err(|e| format!("network: {e}"))?;
+    let status = response.status();
+    let ids = salts.iter().map(|s| s.match_id.to_string()).collect::<Vec<_>>().join(",");
+    crate::log_line(format_args!("[salts] sent {ids} -> {}", status.as_u16()));
+    if status.is_success() {
+        return Ok(());
+    }
+    let error = api.fail(SALTS_PATH, response, Duration::from_secs(300)).await;
+    Err(format!("HTTP {status}: {}", error.message))
 }
 
 #[cfg(test)]
@@ -262,6 +394,7 @@ mod tests {
             known: false,
             reports: 0,
             last_report_at: None,
+            salts_sent: false,
             end: None,
         }
     }
@@ -285,6 +418,47 @@ mod tests {
         let reloaded = LocalMatches::load(&dir);
         assert!(reloaded.list().await.iter().any(|m| m.match_id == 10 && m.known));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn salts_are_wanted_until_sent_and_the_match_is_asked_for_right_after() {
+        let dir = std::env::temp_dir().join(format!("dc-matches-salts-{}", std::process::id()));
+        let t = 1_000_000;
+        let store = LocalMatches::load(&dir);
+        store.record(LocalMatch { started_at: Some(t - 1800), ..entry(40, t) }).await;
+        store.record(entry(41, t)).await;
+        let wanted = store.without_salts(t + 20).await;
+        assert_eq!(wanted, [Wanted { match_id: 40, started_at: t - 1800, ended_at: t }], "without a start it cannot be told apart");
+        assert!(store.without_salts(t + SALTS_WINDOW_S).await.is_empty());
+
+        store.mark(&[40, 41], &[], t + 20).await;
+        store.salts_sent(&[40]).await;
+        assert!(store.without_salts(t + 20).await.is_empty());
+        assert_eq!(store.due(t + 21).await, [40]);
+        assert!(LocalMatches::load(&dir).list().await.iter().any(|m| m.match_id == 40 && m.salts_sent));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_match_with_its_key_is_asked_for_more_often_at_first() {
+        assert_eq!([1, 2, 5, 6].map(|n| backoff_s(n, true)), [120, 120, 120, 3600]);
+        assert_eq!([1, 2, 5, 6].map(|n| backoff_s(n, false)), [120, 600, 3600, 3600]);
+    }
+
+    #[test]
+    fn the_tries_for_an_older_match_do_not_follow_each_other_at_once() {
+        let m = Wanted { match_id: 1, started_at: 0, ended_at: 1000 };
+        assert!(!salts_due(&m, None, 1010) && salts_due(&m, None, 9000));
+        assert!(!salts_due(&m, Some(&(1, 9000)), 9010) && salts_due(&m, Some(&(1, 9000)), 9060));
+        assert!(!salts_due(&m, Some(&(4, 9000)), 99_000), "given up");
+    }
+
+    #[test]
+    fn the_game_is_never_read_in_a_match() {
+        for phase in [GamePhase::MatchIntro, GamePhase::InMatch, GamePhase::Spectating, GamePhase::NotRunning] {
+            assert!(!between_matches(phase), "{phase:?}");
+        }
+        assert!(between_matches(GamePhase::Hideout));
     }
 
     #[tokio::test]

@@ -10,6 +10,7 @@ import {
   playerRankSchema,
   query,
 } from "../lib/api";
+import { matchQuery } from "../lib/recordingData";
 import { badgeParts, heroByCodename, rankLabel, rankNameOf, useHeroById, useHeroes, useRanks } from "../lib/assets";
 import { count, errorText, formatNumber, kda, timeAgo } from "../lib/format";
 import {
@@ -55,7 +56,7 @@ import { HeroFocus } from "../components/HeroFocus";
 import { PageTabs, SubjectHead } from "../components/SubjectHead";
 import { DeathsPanel } from "../components/DeathsPanel";
 import { MatchDetail } from "../components/MatchDetail";
-import { fromHistory, isEarly, MatchTable, type MatchRow } from "../components/MatchTable";
+import { fromDetails, fromHistory, isEarly, MatchTable, type MatchRow } from "../components/MatchTable";
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -98,6 +99,9 @@ const BEFORE_MATCHES = 100;
 const FIRST_MATCHES = 15;
 /** The whole history comes in steps of this many. */
 const MORE_MATCHES = 100;
+
+/** How long the list behind the grades may lack a match. */
+const JUST_PLAYED_S = 6 * 60 * 60;
 
 function utc(text: string): number {
   return Math.floor(Date.parse(`${text.replace(" ", "T")}Z`) / 1000);
@@ -161,35 +165,45 @@ function PlayerProfile({
     [isOwn, localMatches, accountId, historyIds],
   );
   const missingIds = missing.map((m) => m.matchId).join(",");
+  const listedMatches = async () => {
+    try {
+      return await apiGet(
+        `/v1/matches/metadata${query({
+          match_ids: missingIds,
+          include_info: "true",
+          include_player_info: "true",
+          account_ids: accountId,
+          only_filtered_players: "true",
+        })}`,
+        z.array(bulkMatchSchema),
+      );
+    } catch (error) {
+      // 404: none of them is stored yet.
+      if (error instanceof ApiCallError && error.status === 404) return [];
+      throw error;
+    }
+  };
   const fresh = useQuery({
     queryKey: ["fresh-matches", accountId, missingIds, missing.filter((m) => m.known).length],
     enabled: missing.length > 0,
     queryFn: async () => {
-      try {
-        return await apiGet(
-          `/v1/matches/metadata${query({
-            match_ids: missingIds,
-            include_info: "true",
-            include_player_info: "true",
-            account_ids: accountId,
-            only_filtered_players: "true",
-          })}`,
-          z.array(bulkMatchSchema),
-        );
-      } catch (error) {
-        // 404: none of them is stored yet.
-        if (error instanceof ApiCallError && error.status === 404) return [];
-        throw error;
-      }
+      const listed = await listedMatches();
+      // The bulk endpoint can lag behind a match's own details, which the backend has seen.
+      const ahead = missing.filter((m) => m.known && !listed.some((l) => l.match_id === m.matchId));
+      const details = await Promise.all(ahead.map((m) => queryClient.fetchQuery(matchQuery(m.matchId)).catch(() => null)));
+      return { listed, details: details.flatMap((d) => (d ? [d.match_info] : [])) };
     },
   });
 
   const rows: MatchRow[] = useMemo(() => {
     const out = (history.data ?? []).map(fromHistory);
-    const freshById = new Map((fresh.data ?? []).map((m) => [m.match_id, m]));
+    const freshById = new Map((fresh.data?.listed ?? []).map((m) => [m.match_id, m]));
+    const detailsById = new Map((fresh.data?.details ?? []).map((m) => [m.match_id, m]));
     for (const local of missing) {
       const meta = freshById.get(local.matchId);
       const me = meta?.players?.find((p) => p.account_id === accountId);
+      const details = detailsById.get(local.matchId);
+      const detailed = details && fromDetails(details, accountId);
       if (meta && me) {
         out.push({
           matchId: local.matchId,
@@ -204,6 +218,8 @@ function PlayerProfile({
           mode: modeOfName(meta.match_mode, meta.game_mode),
           source: "fresh",
         });
+      } else if (detailed) {
+        out.push(detailed);
       } else {
         const end = local.end;
         const own = ownEnd(end);
@@ -251,7 +267,12 @@ function PlayerProfile({
   const ownTier = badgeParts(rank.data?.badge)?.tier || null;
   const rankKnown = !rank.isPending;
   const compared = useReadings(accountId, modeFilter, pickedTier === undefined ? ownTier : pickedTier, rankKnown || pickedTier !== undefined);
-  const own = useReadings(accountId, modeFilter, ownTier, rankKnown);
+  const justPlayed = useMemo(() => {
+    const local = new Set(localMatches.map((m) => m.matchId));
+    const since = Date.now() / 1000 - JUST_PLAYED_S;
+    return isOwn ? counted.filter((r) => r.startTime > since && r.source !== "pending" && r.mode !== "brawl" && local.has(r.matchId)).map((r) => r.matchId) : [];
+  }, [isOwn, counted, localMatches]);
+  const own = useReadings(accountId, modeFilter, ownTier, rankKnown, justPlayed);
   const shownTier = pickedTier === undefined ? ownTier : pickedTier;
   const [strengthsTab, setStrengthsTab] = useState<StrengthsTab>("summary");
   const [heroesTab, setHeroesTab] = useState<"stats" | "strengths">("stats");
@@ -618,7 +639,7 @@ function pendingText(pending: MatchRow[], reporting: boolean): string {
   const matches = n === 1 ? "1 match has" : `${n} matches have`;
   const now = Date.now() / 1000;
   const hours = (now - Math.min(...pending.map((m) => m.endedAt ?? now))) / 3600;
-  if (!reporting) return `${matches} no data yet. Reporting is off in Settings, so it can take a day.`;
+  if (!reporting) return `${matches} no data yet. "Fast match details" is off in Settings, so it can take a day.`;
   return hours < 6 ? `${matches} no data yet. It can take a few hours.` : `${matches} no data yet. Valve does not hand out every match.`;
 }
 

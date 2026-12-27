@@ -7,7 +7,7 @@ Built on 2026-12-23, after the research from 2026-12-22. It works without Overwo
 - **Local only.** Recordings, clips and markers are saved on the user's computer and nowhere else. The app never uploads them.
 - **Off by default.** The user turns it on in Settings.
 - **Only Deadlock.** It records only while Deadlock is in the foreground.
-- **The game process stays untouched.** No memory reading, injection or hooking, also not for detecting events. The app knows the game's window handle and process id, which Windows hands to anyone, and opens no handle to the process (checked by listing the recorder's own handles).
+- **Recording leaves the game process alone.** No memory reading, injection or hooking, also not for detecting events. The app knows the game's window handle and process id, which Windows hands to anyone, and opens no handle to the process (checked by listing the recorder's own handles).
 
 ## How it works
 

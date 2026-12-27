@@ -170,7 +170,14 @@ impl ApiClient {
     }
 
     pub fn request(&self, path_and_query: &str) -> reqwest::RequestBuilder {
-        let mut request = self.http.get(format!("{API_BASE}{path_and_query}"));
+        self.with_key(self.http.get(format!("{API_BASE}{path_and_query}")))
+    }
+
+    pub fn post(&self, path: &str) -> reqwest::RequestBuilder {
+        self.with_key(self.http.post(format!("{API_BASE}{path}")))
+    }
+
+    fn with_key(&self, mut request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
         if let Some(key) = self.api_key.read().expect("lock").clone() {
             request = request.header(API_KEY_HEADER, key);
         }

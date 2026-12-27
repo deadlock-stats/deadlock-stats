@@ -9,7 +9,8 @@ use std::sync::Mutex;
 pub struct Settings {
     /// Chosen by the user; None means "use auto-detection".
     pub game_path: Option<String>,
-    /// Report finished matches to deadlock-api.com so they show up sooner. None = on.
+    /// Report finished matches to deadlock-api.com so they show up sooner, on Windows with their
+    /// download key (`salts`). None = on.
     #[serde(default)]
     pub report_matches: Option<bool>,
     /// Copy the live build for the build loader mod when a match starts. None = on; it only

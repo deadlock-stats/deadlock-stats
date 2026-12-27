@@ -1,15 +1,16 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { z } from "zod";
 import { ApiCallError, apiGet, deathMatchSchema, heroMetricsSchema, heroPerformancePointSchema, performancePointSchema, playerRankSchema, query, statMatchSchema, type MatchInfo, type StatMatch } from "./api";
 import { badgeParts } from "./assets";
-import { rankPlayers, type Place } from "./matchRanking";
+import { ownMatch, rankPlayers, type Place } from "./matchRanking";
 import { MIN_MATCH_S } from "./matchLength";
 import type { ModeFilter } from "./profileStats";
 import { REGULAR_MODE } from "./replay";
 import { MIN_CURVE_SAMPLES, rankCurve } from "./souls";
 import { LANE_END_S } from "./phases";
 import { readMatch, type Benchmark, type MatchReadings, type Snapshot, type StrengthMatch } from "./strengths";
+import { fetchMatch } from "./recordingData";
 import { loadingError } from "./retry";
 
 const DAY_S = 24 * 60 * 60;
@@ -241,23 +242,42 @@ function useBenchmark(heroIds: number[], tier: number | null) {
 /** `matches` belong to `readings`, one by one. */
 export type ReadingsState = { readings: MatchReadings[]; matches: StrengthMatch[]; pending: boolean; error: unknown };
 
-/** The player's matches read against a rank, newest first. */
-export function useReadings(accountId: number, mode: ModeFilter, tier: number | null, ready: boolean): ReadingsState {
+const NONE: number[] = [];
+const loaded = (answers: { data?: StrengthMatch | null }[]) => answers.flatMap((a) => a.data ?? []);
+
+/**
+ * The player's matches read against a rank, newest first. `justPlayed`: ids of matches with details
+ * that the list of `useStatMatches` can miss for a while; they are read from those details.
+ */
+export function useReadings(accountId: number, mode: ModeFilter, tier: number | null, ready: boolean, justPlayed = NONE): ReadingsState {
   const matches = useStatMatches(accountId, mode);
-  const heroIds = useMemo(() => (matches.data ?? []).map((m) => m.heroId), [matches.data]);
+  const listed = matches.data;
+  const newer = useQueries({
+    queries: justPlayed
+      .filter((id) => listed?.every((m) => m.matchId !== id))
+      .map((id) => ({
+        queryKey: ["own-match", id, accountId],
+        staleTime: Infinity,
+        // Keeps only the player's numbers: a whole match is half a megabyte.
+        queryFn: async () => ownMatch((await fetchMatch(id)).match_info, accountId),
+      })),
+    combine: loaded,
+  });
+  const all = useMemo(() => listed && [...newer, ...listed], [newer, listed]);
+  const heroIds = useMemo(() => (all ?? []).map((m) => m.heroId), [all]);
   const bench = useBenchmark(ready ? heroIds : [], tier);
   const { readings, read } = useMemo(() => {
     const b = bench.data;
     const both = b
-      ? (matches.data ?? []).flatMap((match) => {
+      ? (all ?? []).flatMap((match) => {
           const reading = readMatch(match, b);
           return reading ? [{ reading, match }] : [];
         })
       : [];
     return { readings: both.map((x) => x.reading), read: both.map((x) => x.match) };
-  }, [matches.data, bench.data]);
+  }, [all, bench.data]);
   const error = loadingError(matches) ?? bench.error;
-  const empty = matches.data?.length === 0;
+  const empty = all?.length === 0;
   return { readings, matches: read, error, pending: mode.id !== "brawl" && !error && !empty && (matches.isPending || bench.isPending) };
 }
 

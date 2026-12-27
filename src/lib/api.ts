@@ -259,6 +259,8 @@ export const matchMetadataSchema = z
         duration_s: num,
         winning_team: num,
         game_mode: optNum,
+        match_mode: optNum,
+        not_scored: z.boolean().nullish(),
         replay: replaySchema.nullish(),
         objectives: z.array(z.object({ team: num, team_objective_id: num, destroyed_time_s: optNum }).loose()).nullish(),
         mid_boss: z.array(z.object({ team_killed: optNum, destroyed_time_s: num }).loose()).nullish(),

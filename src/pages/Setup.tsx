@@ -5,7 +5,7 @@ import { apiGet, call, playerRankSchema, type LaunchStatus, type SettingsView } 
 import { useRanks } from "../lib/assets";
 import { errorText } from "../lib/format";
 import { modPresent, useLaunchStatus, useMatchHistory, useOwnAccountId, useSteamProfiles } from "../lib/live";
-import { WINDOWS } from "../lib/platform";
+import { FAST_DETAILS_HINT, WINDOWS } from "../lib/platform";
 import { GameFolderPanel, useSettingsPanel } from "./Settings";
 
 /** One line of the setup: a box to tick, or a green check once it is done. */
@@ -142,8 +142,8 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
             checked={reportMatches}
             disabled={busy || !view}
             onChange={setReports}
-            title="Match reports"
-            hint="Sends match IDs to deadlock-api.com, so matches show up sooner."
+            title="Fast match details"
+            hint={FAST_DETAILS_HINT}
             aside="Optional"
           />
         </div>

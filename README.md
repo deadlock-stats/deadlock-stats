@@ -64,7 +64,7 @@ The setup is one page and one click. You can run it again from Settings.
 
 - **Live matches.** Deadlock only writes the log that Deadlock Stats reads when the launch option `-condebug` is set. The setup adds it; Steam closes briefly for that. By hand: Steam → Library → right-click Deadlock → Properties → Launch Options.
 - **In-game mod (optional).** Loads your build in the shop, reads both teams with souls and K/D/A from the game's HUD, and shows the result right after the match. Restart Deadlock once after installing it.
-- **Match reports (optional).** Sends only the IDs of your finished matches to deadlock-api.com, so they show up sooner.
+- **Fast match details (optional).** Without it, details of a match often take hours. After a match, the app sends its match ID to deadlock-api.com. On Windows it also reads the match's download key from Deadlock's memory and sends that along. Never during a match.
 
 The game folder is found through Steam. If it isn't, the setup asks for it. The app starts with your computer and, on Windows, keeps running next to the clock when you close it; right-click the icon to quit. You can turn both off in Settings. Recording matches is there too, off at first. On Linux, recording needs [gpu-screen-recorder](https://git.dec05eba.com/gpu-screen-recorder/about/).
 
@@ -77,12 +77,14 @@ For the overlay, set Deadlock to borderless window mode. On Windows, `Ctrl+Shift
 - **Your data stays with you.** Settings, matches found in the game's log, cached results and the app's own log live in one folder on your computer.
 - **Recordings only on your computer.** Recording is off until you turn it on and runs only while Deadlock is in front. Recordings and clips are saved on your computer and never uploaded.
 - **Few connections.** Match data and game images come from [deadlock-api.com](https://deadlock-api.com), profile pictures from Steam, updates and the team page from GitHub.
-- **One thing it sends, and you can turn it off.** After a match, the app gives deadlock-api.com the match ID, so the match shows up sooner. The switch is in Settings.
+- **What it sends, and you can turn it off.** After a match, the app gives deadlock-api.com the match ID, and on Windows also the match's server number and download key, so the match and its details show up sooner. The switch "Fast match details" is in Settings.
 - **Open source.** You can check all of this in the code.
 
 ## Fair play
 
-Deadlock Stats reads files and public data. It does **not** read game memory, inject code or simulate input.
+Deadlock Stats does **not** read game memory during a match, and it never injects code or simulates input. In a match it knows only what files, public data and your own HUD show.
+
+After a match, on Windows, it reads one thing from Deadlock's memory: the download key of the match you just played. Nothing is changed there, and "Fast match details" in Settings turns it off.
 
 It only changes game or Steam files when you ask it to:
 
@@ -141,7 +143,7 @@ About 3 % in our test on an RX 6600 XT with the graphics card at its limit, and 
 <details>
 <summary><strong>A match is missing from my profile.</strong></summary>
 
-deadlock-api.com can take up to a day to pick up a match. Until then, the app shows what it found in the game's log. With the in-game mod that is both teams with K/D/A and souls, and a first grade.
+deadlock-api.com can take up to a day to pick up a match. "Fast match details" in Settings brings that down to minutes on Windows. Until then, the app shows what it found in the game's log. With the in-game mod that is both teams with K/D/A and souls, and a first grade.
 </details>
 
 <details>

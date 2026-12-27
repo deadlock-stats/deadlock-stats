@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fast match details, new (Windows):** items, places and the map replay of a match often took hours, because deadlock-api.com lacked the match's download key. After a match, the app now reads that key from Deadlock's memory and sends it there. Never during a match. On by default, unless you had turned match reports off. One switch for both, in Settings and in the setup.
 - **Highlights:** the best scenes of a recorded match, up to three, below the video and in the Clips tab. Several kills in a row and team fights you won, once the match is on deadlock-api.com. One click plays a scene, one saves it as a clip.
 - **Recording:** the game's sound no longer crackles. Small pieces of it were missing all through a recording made with sound from the game only. Older recordings stay as they are.
 - **Kills and deaths in recordings:** shown once the match is on deadlock-api.com, at the right moment. Before, they could be minutes late. Assists have no exact time there, so they are gone.
