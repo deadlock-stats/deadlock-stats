@@ -1181,6 +1181,20 @@ button.hero-line:focus-visible { outline: 2px solid var(--gold); outline-offset:
 .moment.objective > i { border-radius: 1px; }
 .moment.objective.down > i { background: var(--bg); box-shadow: inset 0 0 0 2px var(--moment); }
 .moment.mark > i { width: 10px; height: 10px; transform: rotate(45deg); border-radius: 1px; }
+.highlights h2 { margin: 4px 0 8px; font-size: var(--fs-lg); }
+.highlight-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.highlight { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 9px 12px 9px 10px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); white-space: nowrap; }
+.highlight.on { border-color: var(--gold); }
+.highlight-play { all: unset; display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; cursor: pointer; }
+.highlight-play:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: var(--r-ctl); }
+.highlight-play > :first-child { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--panel-3); }
+.highlight-play:hover > :first-child { background: var(--line-strong); }
+.highlight.on .highlight-play > :first-child { background: var(--gold); color: var(--bg); }
+.highlight-play > :last-child { min-width: 0; color: var(--muted); font-size: var(--fs-sm); }
+.highlight-play strong { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-family: var(--font-display); font-size: 19px; line-height: 1.15; }
+.highlight-name { font-family: var(--font-display); font-size: 19px; line-height: 1.2; }
+.recording:fullscreen .highlights { display: none; }
+@media (max-width: 1000px) { .highlight-row { gap: 8px; } .highlight-play { gap: 8px; } .highlight-play > :first-child { width: 28px; height: 28px; } .highlight-play strong { font-size: 17px; } }
 .moment-clip { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: #e8cf9a33; }
 .recording-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .recording-fit { margin-left: auto; font-size: var(--fs-sm); color: var(--muted); }

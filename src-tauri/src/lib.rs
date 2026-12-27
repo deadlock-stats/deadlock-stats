@@ -745,6 +745,7 @@ struct RecordingChange {
     match_id: Option<u64>,
     shift_s: Option<f64>,
     markers: Option<Vec<recording::library::Marker>>,
+    hidden: Option<Vec<f64>>,
 }
 
 #[tauri::command]
@@ -755,6 +756,9 @@ async fn change_recording(state: State<'_, AppState>, id: String, change: Record
         v.shift_s = change.shift_s.or(v.shift_s);
         if let Some(markers) = change.markers {
             v.markers = markers;
+        }
+        if let Some(hidden) = change.hidden {
+            v.hidden = hidden;
         }
     })
 }

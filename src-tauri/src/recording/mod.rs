@@ -385,6 +385,7 @@ impl Recorder {
             shift_s: None,
             markers: Vec::new(),
             keep: false,
+            hidden: Vec::new(),
         })?;
         let stop = Arc::new(AtomicBool::new(false));
         let began = Arc::new(OnceLock::new());
@@ -487,6 +488,7 @@ impl Recorder {
             clock: source.clock.iter().map(|(video, clock)| (video - start, *clock)).collect(),
             markers: source.markers.iter().filter(|m| (start..=end).contains(&m.at)).map(|m| Marker { at: m.at - start, ..*m }).collect(),
             keep: false,
+            hidden: Vec::new(),
             ..source
         })?;
         (self.changed)();
@@ -515,6 +517,7 @@ impl Recorder {
             shift_s: None,
             markers: Vec::new(),
             keep: false,
+            hidden: Vec::new(),
         })?;
         (self.changed)();
         Ok(video)
@@ -578,6 +581,7 @@ mod tests {
                 shift_s: None,
                 markers: Vec::new(),
                 keep: false,
+                hidden: Vec::new(),
             }).unwrap();
         }
         recorder.repair();

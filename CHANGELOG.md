@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Highlights:** the best scenes of a recorded match, up to three, below the video and in the Clips tab. Several kills in a row and team fights you won, once the match is on deadlock-api.com. One click plays a scene, one saves it as a clip.
 - **Leaderboard:** when deadlock-api.com does not answer, the list you have stays on screen with its time, and the app tries again by itself.
 - **Clearer error:** a server that does not answer is no longer called "Too many requests".
 - **Uninstall:** Settings has a button that removes the app and the in-game mod, after asking. Your videos stay, and your settings unless you tick the box.

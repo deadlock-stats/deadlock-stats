@@ -57,6 +57,17 @@ Match time and video time are tied together by the match clock the mod logs. Wit
 
 Videos from other programs can be added. The app finds the match by the file's date, or the player picks one of the 20 closest.
 
+## Highlights
+
+`src/lib/highlights.ts` picks up to three scenes per video. Nothing is cut until the player presses "Save clip".
+
+- **Kills in a row:** at least two kills of the player, each within 20 s of the last.
+- **Team fights won:** the fights of the map replay (three or more kills close together), with more kills for the player's team, in which the player killed or died.
+- The times come from deadlock-api.com, so there are none before it has the match. The markers of a recording are no help: the game renews the K/D/A the mod reads when the player presses Tab, up to minutes after the kill.
+- A streak inside a fight is one scene. A scene starts 12 s before its first kill and ends 5 s after its last.
+
+The Clips tab suggests the newest three from the last five recordings. A scene goes away once a clip shows more than half of it, or when the player hides it (`hidden` in the video's JSON file). In 15 of one player's matches the rules found 33 scenes in 13 matches.
+
 ## Automatic deletion
 
 Decided on 2026-12-23. Three rules, each turned on by itself: keep the last X recordings, delete after X days, use at most X GB. With several on, a recording goes as soon as one applies.

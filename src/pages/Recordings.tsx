@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { SuggestedClip } from "../components/Highlights";
 import { RecordingCard } from "../components/RecordingCard";
 import { RecordingPlayer, type MatchChoice } from "../components/RecordingPlayer";
 import { PageTabs } from "../components/SubjectHead";
@@ -7,7 +8,7 @@ import { call, type Hero } from "../lib/api";
 import { heroByCodename, useHeroById, useHeroes } from "../lib/assets";
 import { errorText, timeAgo } from "../lib/format";
 import { useMatchHistory, useSettingsView } from "../lib/live";
-import { changeRecording, usePictures, useRecorderState, useRecordings } from "../lib/recordingData";
+import { changeRecording, usePictures, useRecorderState, useRecordings, useSuggestions } from "../lib/recordingData";
 import { dayLabel, fileSize, matchOf, shiftFor, type Recording } from "../lib/recordings";
 
 const KINDS: Record<Recording["kind"], string> = { recording: "Match", clip: "Clip", added: "Added" };
@@ -26,6 +27,8 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
   const history = useMatchHistory(ownAccountId);
   const matchById = useMemo(() => new Map((history.data ?? []).map((m) => [m.match_id, m])), [history.data]);
   const [openId, setOpenId] = useState<string | null>(null);
+  /** Where the open video begins to play; null leaves it at its start. */
+  const [startAt, setStartAt] = useState<number | null>(null);
   const [kind, setKind] = useState<Recording["kind"]>("recording");
   /** The video whose deletion waits for a yes. */
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -34,7 +37,9 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
   const all = list.data ?? [];
   const video = all.find((v) => v.id === openId) ?? null;
   // Not during a match: the game needs the decoder and the disk more.
-  usePictures(all, video != null || recorder?.phase === "recording", () => void refresh());
+  const busy = recorder?.phase === "recording";
+  const suggestions = useSuggestions(all, ownAccountId, (id) => matchById.has(id), kind === "clip" && !video);
+  usePictures(all, video != null || busy, () => void refresh());
   const heroOf = (v: Recording): Hero | undefined => {
     const played = v.matchId != null ? matchById.get(v.matchId) : undefined;
     return played ? heroById.get(played.hero_id) : heroByCodename(heroes.data, v.heroKey);
@@ -82,8 +87,9 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
       </div>
     </Note>
   );
-  const open = (id: string | null) => {
+  const open = (id: string | null, at: number | null = null) => {
     setDeleting(null);
+    setStartAt(at);
     setOpenId(id);
   };
 
@@ -145,7 +151,7 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
         />
         {error && <ErrorNote error={error} />}
         {deleting === video.id && confirm(video)}
-        <RecordingPlayer key={video.id} video={video} accountId={ownAccountId} heroById={heroById} matches={choices(video)} onChanged={() => void refresh()} onOpen={open} />
+        <RecordingPlayer key={video.id} video={video} accountId={ownAccountId} heroById={heroById} matches={choices(video)} clips={all} startAt={startAt} onChanged={() => void refresh()} onOpen={(id) => open(id)} />
       </>
     );
   }
@@ -188,11 +194,30 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
       />
       {error && <ErrorNote error={error} />}
       {recorder?.problem && <Note tone="warn">{recorder.problem}</Note>}
+      {suggestions.length > 0 && (
+        <section className="video-day">
+          <h2>Highlights</h2>
+          <div className="video-grid">
+            {suggestions.map((s) => (
+              <SuggestedClip
+                key={`${s.video.id} ${Math.round(s.highlight.from)}`}
+                suggestion={s}
+                hero={heroOf(s.video)}
+                paused={busy}
+                onOpen={() => open(s.video.id, s.highlight.from)}
+                onSave={() => attempt(() => call("cut_clip", { id: s.video.id, from: s.highlight.from, to: s.highlight.to }))}
+                onHide={() => attempt(() => changeRecording(s.video.id, { hidden: [...s.video.hidden, (s.highlight.from + s.highlight.to) / 2] }))}
+              />
+            ))}
+          </div>
+        </section>
+      )}
       {list.isPending ? (
         <Skeleton />
       ) : list.error ? (
         <ErrorNote error={list.error} />
       ) : rows.length === 0 ? (
+        suggestions.length === 0 && (
         <Empty>
           {kind === "clip"
             ? "Open a video and press Clip."
@@ -202,6 +227,7 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
                 ? "Your next match shows up here."
                 : "Record your matches to watch them again with the map beside them."}
         </Empty>
+        )
       ) : (
         [...days].map(([day, videos]) => (
           <section key={day} className="video-day">

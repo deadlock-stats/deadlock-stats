@@ -1,7 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
-import { call } from "./api";
+import { apiGet, call, matchMetadataSchema, query } from "./api";
+import { highlights, isSaved, MAX_HIGHLIGHTS, type Highlight } from "./highlights";
 import { useBackendValue, useTauriEvent } from "./live";
 import { pictureTime, type Marker, type RecorderState, type Recording } from "./recordings";
 
@@ -21,9 +22,36 @@ export function useRecordings() {
   return { list, refresh };
 }
 
-export type RecordingChange = { keep?: boolean; matchId?: number; shiftS?: number; markers?: Marker[] };
+export type RecordingChange = { keep?: boolean; matchId?: number; shiftS?: number; markers?: Marker[]; hidden?: number[] };
 
 export const changeRecording = (id: string, change: RecordingChange) => call("change_recording", { id, change });
+
+/** What happened in the match of a video. */
+export const matchQuery = (matchId: number | null) =>
+  queryOptions({
+    queryKey: ["match-metadata", matchId],
+    enabled: matchId != null,
+    // Without the Steam fallback: opening a video must not use the API's scarce Steam budget.
+    queryFn: () => apiGet(`/v1/matches/${matchId}/metadata${query({ disable_steam: "true" })}`, matchMetadataSchema),
+    staleTime: Infinity,
+  });
+
+/** Suggested clips come from this many of the newest recordings. */
+const SUGGEST_FROM = 5;
+export type Suggestion = { video: Recording; highlight: Highlight };
+
+/** The newest highlights that are neither saved nor hidden. `onApi`: whether the match is on deadlock-api.com. */
+export function useSuggestions(videos: Recording[], accountId: number | null, onApi: (matchId: number) => boolean, enabled: boolean): Suggestion[] {
+  const newest = enabled ? videos.filter((v) => v.kind === "recording" && !v.missing && v.durationS != null).slice(0, SUGGEST_FROM) : [];
+  const matches = useQueries({ queries: newest.map((v) => ({ ...matchQuery(v.matchId), enabled: v.matchId != null && onApi(v.matchId) })) });
+  return newest
+    .flatMap((video, i) =>
+      highlights(video, matches[i]?.data?.match_info ?? null, accountId)
+        .filter((h) => !isSaved(h, video, videos) && !video.hidden.some((at) => at >= h.from && at <= h.to))
+        .map((highlight) => ({ video, highlight })),
+    )
+    .slice(0, MAX_HIGHLIGHTS);
+}
 
 export const videoSrc = (v: Recording) => convertFileSrc(v.id, "recording");
 export const pictureSrc = (v: Recording) => convertFileSrc(`${v.id}.jpg`, "recording");
@@ -45,25 +73,57 @@ function happens(el: HTMLVideoElement, event: string, start: () => void): Promis
   });
 }
 
-async function takePicture(v: Recording) {
+/** One frame as a JPEG. */
+async function frame(v: Recording, at: number): Promise<Blob> {
   const el = document.createElement("video");
   el.muted = true;
   el.crossOrigin = "anonymous";
   try {
     await happens(el, "loadeddata", () => (el.src = videoSrc(v)));
-    await happens(el, "seeked", () => (el.currentTime = pictureTime(v)));
+    await happens(el, "seeked", () => (el.currentTime = at));
     const canvas = document.createElement("canvas");
     canvas.width = PICTURE_WIDTH;
     canvas.height = Math.round((PICTURE_WIDTH * el.videoHeight) / Math.max(1, el.videoWidth));
     canvas.getContext("2d")?.drawImage(el, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.8));
     if (!blob) throw new Error("no picture");
-    await call("save_recording_picture", { id: v.id, jpeg: [...new Uint8Array(await blob.arrayBuffer())] });
+    return blob;
   } finally {
     // Lets go of the decoder right away.
     el.removeAttribute("src");
     el.load();
   }
+}
+
+async function takePicture(v: Recording) {
+  const blob = await frame(v, pictureTime(v));
+  await call("save_recording_picture", { id: v.id, jpeg: [...new Uint8Array(await blob.arrayBuffer())] });
+}
+
+/** Frames are taken one after the other: each one needs the decoder and the disk. */
+let lastFrame: Promise<unknown> = Promise.resolve();
+
+/** The picture at a moment of a video, kept while the app runs. */
+export function useFrame(video: Recording, at: number, paused: boolean): string | undefined {
+  const picture = useQuery({
+    queryKey: ["recording-frame", video.id, Math.round(at)],
+    enabled: !paused,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    queryFn: async () => {
+      const taken = lastFrame.then(() => frame(video, at));
+      lastFrame = taken.catch(() => {});
+      const blob = await taken;
+      return new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+    },
+  });
+  return picture.data;
 }
 
 /** Takes the pictures the list still misses, one video after the other, while the list is open. */

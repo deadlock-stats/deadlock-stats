@@ -65,6 +65,9 @@ pub struct Video {
     pub markers: Vec<Marker>,
     #[serde(default)]
     pub keep: bool,
+    /// Seconds in the video inside the highlights the user hid from the suggested clips.
+    #[serde(default)]
+    pub hidden: Vec<f64>,
 }
 
 /// A video as the page gets it.
@@ -274,6 +277,7 @@ mod tests {
             shift_s: None,
             markers: Vec::new(),
             keep: false,
+            hidden: Vec::new(),
         }
     }
 

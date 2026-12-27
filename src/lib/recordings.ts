@@ -25,6 +25,8 @@ export type Recording = {
   shiftS: number | null;
   markers: Marker[];
   keep: boolean;
+  /** Seconds in the video inside the highlights hidden from the suggested clips. */
+  hidden: number[];
   sizeBytes: number;
   missing: boolean;
   /** Unix time in milliseconds from which the age limit deletes it. */

@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiCallError, apiGet, call, matchMetadataSchema, query, type Hero } from "../lib/api";
+import { ApiCallError, call, type Hero } from "../lib/api";
 import { duration, errorText } from "../lib/format";
-import { changeRecording, videoSrc } from "../lib/recordingData";
+import { highlights } from "../lib/highlights";
+import { changeRecording, matchQuery, videoSrc } from "../lib/recordingData";
 import { gameTime, moments, type Moment, type MomentKind, type Recording } from "../lib/recordings";
 import { killEvents, objectiveEvents, REGULAR_MODE } from "../lib/replay";
+import { HighlightRow } from "./Highlights";
 import { MomentLanes } from "./MomentStrip";
 import { ReplayMap, useReplayMap } from "./ReplayMap";
 import { ErrorNote, Icon, Note } from "./ui";
@@ -39,6 +41,8 @@ export function RecordingPlayer({
   accountId,
   heroById,
   matches,
+  clips,
+  startAt,
   onChanged,
   onOpen,
 }: {
@@ -47,6 +51,10 @@ export function RecordingPlayer({
   heroById: Map<number, Hero>;
   /** The matches it could be, for a video whose match is not known for sure. */
   matches: MatchChoice[];
+  /** All videos, to know which highlights are saved already. */
+  clips: Recording[];
+  /** Plays from here, in seconds. */
+  startAt: number | null;
   onChanged: () => void;
   onOpen: (id: string) => void;
 }) {
@@ -65,13 +73,7 @@ export function RecordingPlayer({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const meta = useQuery({
-    queryKey: ["match-metadata", video.matchId],
-    enabled: video.matchId != null,
-    // Without the Steam fallback: opening a video must not use the API's scarce Steam budget.
-    queryFn: () => apiGet(`/v1/matches/${video.matchId}/metadata${query({ disable_steam: "true" })}`, matchMetadataSchema),
-    staleTime: Infinity,
-  });
+  const meta = useQuery(matchQuery(video.matchId));
   const match = meta.data?.match_info ?? null;
   const notThereYet = meta.error instanceof ApiCallError && meta.error.status === 404;
   const all = useMemo(() => {
@@ -79,6 +81,9 @@ export function RecordingPlayer({
     const objectives = match?.game_mode === REGULAR_MODE ? objectiveEvents(match.objectives ?? [], match.mid_boss ?? []) : [];
     return moments(video, match, objectives, accountId);
   }, [video, match, accountId]);
+  const scenes = useMemo(() => (video.kind === "clip" ? [] : highlights(video, match, accountId)), [video, match, accountId]);
+  const scene = scenes.find((h) => now >= h.from && now < h.to);
+  const range = clip ?? scene;
   const shown = useMemo(() => all.filter((m) => !hidden.has(m.kind)), [all, hidden]);
 
   const { map, missing } = useReplayMap(match);
@@ -125,13 +130,15 @@ export function RecordingPlayer({
     if (v.paused) v.play().catch(() => {});
     else v.pause();
   }, []);
-  const open = useCallback(
-    (m: Moment) => {
-      seek(m.at - LEAD_IN_S);
+  const playFrom = useCallback(
+    (at: number) => {
+      seek(at);
       el.current?.play().catch(() => {});
     },
     [seek],
   );
+  const open = useCallback((m: Moment) => playFrom(m.at - LEAD_IN_S), [playFrom]);
+  const started = useRef(false);
   // A little room, so pressing again while it plays leads on and not to the same moment.
   const next = shown.find((m) => m.at - LEAD_IN_S > now + 1);
   const previous = shown.filter((m) => m.at - LEAD_IN_S < now - 3).at(-1);
@@ -225,12 +232,11 @@ export function RecordingPlayer({
     return () => window.removeEventListener("keydown", down);
   }, []);
 
-  const saveClip = async () => {
-    if (!clip) return;
+  const saveClip = async ({ from, to }: { from: number; to: number }) => {
     setBusy(true);
     setError(null);
     try {
-      setSaved(await call<Recording>("cut_clip", { id: video.id, from: clip.from, to: clip.to }));
+      setSaved(await call<Recording>("cut_clip", { id: video.id, from, to }));
       setClip(null);
       onChanged();
     } catch (e) {
@@ -292,6 +298,8 @@ export function RecordingPlayer({
           onLoadedMetadata={(e) => {
             e.currentTarget.playbackRate = speed;
             e.currentTarget.volume = volume;
+            if (startAt != null && !started.current) playFrom(startAt);
+            started.current = true;
           }}
           onError={reload}
         />
@@ -314,7 +322,7 @@ export function RecordingPlayer({
       </div>
       <div className="recording-controls">
         <div className="moment-strip">
-          {clip && <span className="moment-clip" style={{ left: `${(100 * clip.from) / Math.max(1, end)}%`, width: `${(100 * (clip.to - clip.from)) / Math.max(1, end)}%` }} />}
+          {range && <span className="moment-clip" style={{ left: `${(100 * range.from) / Math.max(1, end)}%`, width: `${(100 * (range.to - range.from)) / Math.max(1, end)}%` }} />}
           <MomentLanes moments={shown} end={end} heroById={heroById} onOpen={open} />
           <input type="range" min={0} max={end} step={0.1} value={now} aria-label="Position in the video" aria-valuetext={duration(now)} onChange={(e) => seek(Number(e.target.value))} />
         </div>
@@ -388,7 +396,7 @@ export function RecordingPlayer({
               <button type="button" className="btn tiny ghost" onClick={() => setClip(null)}>
                 Cancel
               </button>
-              <button type="button" className="btn tiny primary" disabled={busy || clip.to - clip.from < 1} onClick={saveClip}>
+              <button type="button" className="btn tiny primary" disabled={busy || clip.to - clip.from < 1} onClick={() => saveClip(clip)}>
                 {busy ? "Saving …" : "Save clip"}
               </button>
             </span>
@@ -463,6 +471,7 @@ export function RecordingPlayer({
         {all.length === 0 && !meta.isFetching && !notThereYet && <p className="small muted">Nothing marked. Press M while watching.</p>}
         {video.matchId == null && picker}
       </div>
+      {scenes.length > 0 && <HighlightRow scenes={scenes} active={scene} video={video} clips={clips} busy={busy} onPlay={(h) => playFrom(h.from)} onSave={saveClip} />}
     </div>
   );
 }
