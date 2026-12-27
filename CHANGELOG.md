@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.5 (2026-12-27)
 
 - **Setup:** one page and one click instead of five steps. Recording is in Settings.
 - **Starts with your computer:** on by default for new players, and so is "Keep running when closed" on Windows. If you use the app already, your settings stay as they are.
