@@ -4,7 +4,7 @@ Deadlock Stats depends entirely on [deadlock-api.com](https://api.deadlock-api.c
 
 ## Requests
 
-- Every request goes through `api_get` → `ApiClient` in `src-tauri/src/api.rs`. It caches by path with a TTL from `ttl_for`, runs at most a few uncached requests at a time, and on 503/504 blocks that request until `Retry-After` has passed, on 429 the whole endpoint.
+- Every request goes through `api_get` → `ApiClient` in `src-tauri/src/api.rs`. It caches by path with a TTL from `ttl_for`, runs at most a few uncached requests at a time, and on 503/504 blocks that request until `Retry-After` has passed, on 429 the whole endpoint. The frontend does not repeat such a request at once; `refetchInterval: retryLater` (`src/lib/retry.ts`) asks again when the wait is over.
 - A new path needs a TTL that fits how fast its data changes (assets a day, analytics an hour, match history minutes, active matches seconds) and a row in the ARCHITECTURE.md table.
 - Query keys and paths contain every parameter, so the cache and TanStack Query agree.
 - Prefer bulk endpoints (`account_ids=1,2,3`, `match_ids=…`) over one request per player.

@@ -2,7 +2,7 @@ import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import { ApiCallError } from "./lib/api";
+import { retryNow } from "./lib/retry";
 import { installTooltips } from "./lib/tooltip";
 import "./styles.css";
 
@@ -30,8 +30,7 @@ const queryClient = new QueryClient({
       // The Rust side caches every API answer for 5 minutes or longer (api.rs `ttl_for`), so a page
       // switch within that time reuses the parsed data instead of another IPC round trip and zod pass.
       staleTime: 5 * 60 * 1000,
-      // Rate-limit and validation errors don't get better by retrying right away.
-      retry: (count, error) => count < 1 && !(error instanceof ApiCallError && error.status != null && error.status < 500),
+      retry: retryNow,
     },
   },
 });

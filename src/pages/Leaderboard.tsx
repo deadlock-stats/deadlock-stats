@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { RankSpread, standingTitle } from "../components/Standing";
-import { Empty, ErrorNote, HeroIcon, Icon, PageHeader, Panel, RankBadge, Skeleton, WinRate } from "../components/ui";
+import { Empty, ErrorNote, HeroIcon, Icon, Note, PageHeader, Panel, RankBadge, Skeleton, WinRate } from "../components/ui";
 import { apiGet, playerRankSchema } from "../lib/api";
 import { useHeroById, useHeroes, useRanks } from "../lib/assets";
-import { compact, count, wilsonLower } from "../lib/format";
+import { compact, count, errorText, wilsonLower } from "../lib/format";
 import { MIN_HERO_MATCHES, REGIONS, useNames, useRankCounts, useRankedSeason, useRankedTotals, useRegionBoard, useStanding, useTopPlayers, type RegionId } from "../lib/leaderboardData";
 import { byPoints, placeText, topText, type PlayerTotals } from "../lib/standing";
 
@@ -87,7 +87,10 @@ export function LeaderboardPage({ ownAccountId, onOpenProfile }: { ownAccountId:
     return [...listed].sort((a, b) => value(b) - value(a));
   }, [listed, sort, totals]);
 
-  const error = season.error ?? world.error ?? (heroId != null ? onHero.error : null) ?? (region ? board.error : null);
+  // What is loaded stays on screen when only its update fails.
+  const used = [season, world, ...(heroId != null ? [onHero] : []), ...(region ? [board] : [])];
+  const error = used.find((q) => q.error && !q.data)?.error ?? null;
+  const outdated = error ? undefined : used.find((q) => q.error);
   const pending = !error && (season.isPending || world.isPending || (heroId != null && onHero.isPending) || (region != null && (board.isPending || !board.accounts)));
 
   const pick = (change: () => void) => {
@@ -183,7 +186,7 @@ export function LeaderboardPage({ ownAccountId, onOpenProfile }: { ownAccountId:
           </>
         }
       />
-      {counts.error && <ErrorNote error={counts.error} prefix="Your place could not be loaded. " />}
+      {counts.error && !counts.data && <ErrorNote error={counts.error} prefix="Your place could not be loaded. " />}
       {counts.data && (
         <section className="card standing-card">
           <div className="standing-own" title={own.standing ? standingTitle(own.standing) : undefined}>
@@ -200,9 +203,14 @@ export function LeaderboardPage({ ownAccountId, onOpenProfile }: { ownAccountId:
         </section>
       )}
       {totalsError && <ErrorNote error={totalsError} prefix="Some stats could not be loaded. " />}
+      {outdated && (
+        <Note plain>
+          As of {new Date(outdated.dataUpdatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}. {errorText(outdated.error)}
+        </Note>
+      )}
       <Panel flush>
         {error ? (
-          <ErrorNote error={error} prefix="The leaderboard could not be loaded. " />
+          <ErrorNote error={error} prefix="The leaderboard could not be loaded and is tried again by itself. " />
         ) : pending ? (
           <Skeleton rows={10} height={34} />
         ) : listed.length === 0 ? (

@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
-import { readableName } from "./itemName";
+import { readableName } from "./itemName.ts";
 import type { DamageMatrix } from "./matchDetail";
 import type { RecordingSettings } from "./recordings";
 

@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { z } from "zod";
 import { apiGet, leaderboardSchema, query, rankCountSchema, rankedSeasonSchema, rankedTotalsSchema, scoreboardSchema, steamProfileSchema, type PlayerRank } from "./api";
 import { ETERNUS_TIER, rankProgress } from "./profileStats";
+import { retryLater } from "./retry";
 import { accountsOnBoard, byPoints, exactStanding, playerTotals, standingOf, type BoardEntry, type Standing } from "./standing";
 
 const HOUR = 60 * 60 * 1000;
@@ -27,6 +28,7 @@ export function useRankedSeason() {
   return useQuery({
     queryKey: ["ranked-seasons"],
     queryFn: () => apiGet("/v1/assets/ranked-seasons", z.array(rankedSeasonSchema)),
+    refetchInterval: retryLater,
     staleTime: Infinity,
     select: (seasons) => {
       const now = Date.now() / 1000;
@@ -47,6 +49,7 @@ export function useRankCounts(start: number | null | undefined) {
     enabled: start != null,
     queryFn: () => apiGet(`/v1/players/rank/distribution${query({ min_unix_timestamp: start })}`, z.array(rankCountSchema)),
     staleTime: HOUR,
+    refetchInterval: retryLater,
   });
 }
 
@@ -65,6 +68,9 @@ export function useTopPlayers(start: number | null | undefined, heroId: number |
       ),
     select: sortByPoints,
     staleTime: HOUR,
+    // The API can take too long for the world list. An older one is there to show in the meantime.
+    gcTime: heroId == null ? 12 * HOUR : undefined,
+    refetchInterval: retryLater,
   });
 }
 
@@ -78,6 +84,7 @@ export function useRegionBoard(region: RegionId | null, world: { account_id: num
       return entries.map((e, i) => ({ place: e.rank ?? i + 1, name: e.account_name ?? null, accountIds: e.possible_account_ids, heroIds: e.top_hero_ids }));
     },
     staleTime: 10 * 60 * 1000,
+    refetchInterval: retryLater,
   });
   const accounts = useMemo(() => (board.data && world ? accountsOnBoard(world.map((p) => p.account_id), board.data, total) : null), [board.data, world, total]);
   return { ...board, accounts };
@@ -92,8 +99,9 @@ export function useRankedTotals(groups: number[][], start: number | null | undef
       queryFn: () =>
         apiGet(`/v1/players/hero-stats${query({ account_ids: ids.join(","), match_mode: "ranked", hero_ids: heroId, min_unix_timestamp: start })}`, z.array(rankedTotalsSchema)),
       staleTime: HOUR,
+      refetchInterval: retryLater,
     })),
-    combine: (results) => ({ totals: playerTotals(results.flatMap((r) => r.data ?? [])), isPending: results.some((r) => r.isLoading), error: results.find((r) => r.error)?.error ?? null }),
+    combine: (results) => ({ totals: playerTotals(results.flatMap((r) => r.data ?? [])), isPending: results.some((r) => r.isLoading), error: results.find((r) => r.error && !r.data)?.error ?? null }),
   });
 }
 

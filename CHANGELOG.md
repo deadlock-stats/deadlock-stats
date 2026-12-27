@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Leaderboard:** when deadlock-api.com does not answer, the list you have stays on screen with its time, and the app tries again by itself.
+- **Clearer error:** a server that does not answer is no longer called "Too many requests".
+
 ## 0.3.5 (2026-12-27)
 
 - **Setup:** one page and one click instead of five steps. Recording is in Settings.

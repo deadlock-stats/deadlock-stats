@@ -57,7 +57,7 @@ export { wilsonLower } from "./wilson.ts";
 export function errorText(error: unknown): string {
   if (error instanceof ApiCallError) {
     if (error.status === 429) return `Too many requests. Try again ${error.retryAfterS ? `in ${error.retryAfterS} s` : "in a moment"}.`;
-    if (error.status && error.status >= 500) return "deadlock-api.com is not answering. Try again in a moment.";
+    if (error.status && error.status >= 500) return "deadlock-api.com is not answering.";
     const prefix = error.status ? `HTTP ${error.status}: ` : "";
     const retry = error.retryAfterS ? ` (retry possible in ${error.retryAfterS} s)` : "";
     return `${prefix}${error.message}${retry}`;
