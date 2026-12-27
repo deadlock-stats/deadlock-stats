@@ -162,32 +162,12 @@ pub struct Recorder {
     running: Mutex<Option<Running>>,
     problem: Mutex<Option<String>>,
     blocked_until: Mutex<Option<Instant>>,
-    /// Kills, deaths and assists as last read from the top bar.
-    score: Mutex<Option<[u32; 3]>>,
     /// Told whenever the state or the list of videos changed.
     changed: Box<dyn Fn() + Send + Sync>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-/// "[DeadlockStats] kda 754 7/3/12": the match clock, then kills, deaths and assists.
-fn parse_score(line: &str) -> Option<[u32; 3]> {
-    let (_, score) = line.split("[DeadlockStats] kda ").nth(1)?.trim().split_once(' ')?;
-    let mut parts = score.split('/').map(|n| n.trim().parse::<u32>().ok());
-    Some([parts.next()??, parts.next()??, parts.next()??])
-}
-
-/// Which markers a new score means. A score that went down belongs to another match.
-fn score_markers(before: Option<[u32; 3]>, now: [u32; 3]) -> Vec<MarkerKind> {
-    let Some(before) = before else { return Vec::new() };
-    [MarkerKind::Kill, MarkerKind::Death, MarkerKind::Assist]
-        .into_iter()
-        .zip(before.iter().zip(now))
-        .filter(|(_, (before, now))| now > *before && now - *before <= 6)
-        .map(|(kind, _)| kind)
-        .collect()
 }
 
 /// A file name in `folder` that is still free.
@@ -210,7 +190,6 @@ impl Recorder {
             running: Mutex::default(),
             problem: Mutex::default(),
             blocked_until: Mutex::default(),
-            score: Mutex::default(),
             changed: Box::new(changed),
         }
     }
@@ -252,10 +231,6 @@ impl Recorder {
         let counts = state.loaded && state.in_match() && !matches!(state.match_mode, MatchMode::Tutorial | MatchMode::Sandbox);
         let mut current = lock(&self.current);
         if counts {
-            let other_match = current.as_ref().is_none_or(|c| c.match_id.is_some() && state.match_id.is_some() && c.match_id != state.match_id);
-            if other_match {
-                *lock(&self.score) = None;
-            }
             *current = Some(state.clone());
             *lock(&self.ended) = None;
         } else if current.is_some() && lock(&self.ended).is_none() {
@@ -263,23 +238,14 @@ impl Recorder {
         }
     }
 
-    /// Takes a line of the build loader mod: the match clock and the player's score.
+    /// Takes a line of the build loader mod for its match clock. Its K/D/A is no use here: the game renews
+    /// that when the player presses Tab, up to minutes after the kill.
     pub fn on_mod_line(&self, line: &str) {
-        let clock = crate::souls::parse(line).map(|s| f64::from(s.clock_s));
-        // The score is followed from the start of the match: the mod only logs changes.
-        let new = parse_score(line).filter(|_| lock(&self.current).is_some()).map(|now| score_markers(lock(&self.score).replace(now), now)).unwrap_or_default();
-        if clock.is_none() && new.is_empty() {
-            return;
-        }
+        let Some(clock) = crate::souls::parse(line).map(|s| f64::from(s.clock_s)) else { return };
         let Some((id, at)) = self.now_in_video() else { return };
-        if let Some(clock) = clock {
-            let known = self.library.get(&id).map(|v| v.clock.last().copied()).unwrap_or_default();
-            if known.is_none_or(|(video, was)| ((at - video) - (clock - was)).abs() > CLOCK_JUMP_S) {
-                let _ = self.library.update(&id, |v| v.clock.push((at, clock)));
-            }
-        }
-        if !new.is_empty() {
-            let _ = self.library.update(&id, |v| v.markers.extend(new.iter().map(|kind| Marker { at, kind: *kind })));
+        let known = self.library.get(&id).map(|v| v.clock.last().copied()).unwrap_or_default();
+        if known.is_none_or(|(video, was)| ((at - video) - (clock - was)).abs() > CLOCK_JUMP_S) {
+            let _ = self.library.update(&id, |v| v.clock.push((at, clock)));
         }
     }
 
@@ -549,18 +515,6 @@ fn record(_: &Path, _: &Options, _: isize, _: u32, _: &AtomicBool, _: impl FnOnc
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn score_lines_become_markers() {
-        assert_eq!(parse_score("12/23 [PanoramaScript] [DeadlockStats] kda 754 7/3/12"), Some([7, 3, 12]));
-        assert_eq!(parse_score("[DeadlockStats] kda 754 7/3"), None);
-        assert_eq!(parse_score("[DeadlockStats] souls 754 7/3/12"), None);
-        // The first score only says where the match stands.
-        assert!(score_markers(None, [7, 3, 12]).is_empty());
-        assert_eq!(score_markers(Some([7, 3, 12]), [8, 3, 13]), [MarkerKind::Kill, MarkerKind::Assist]);
-        assert_eq!(score_markers(Some([7, 3, 12]), [7, 4, 12]), [MarkerKind::Death]);
-        assert!(score_markers(Some([7, 3, 12]), [0, 0, 0]).is_empty());
-    }
 
     #[test]
     fn a_cut_short_recording_on_a_missing_drive_stays_listed() {

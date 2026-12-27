@@ -239,6 +239,7 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
                   video={v}
                   hero={heroOf(v)}
                   match={v.matchId != null ? matchById.get(v.matchId) : undefined}
+                  accountId={ownAccountId}
                   question={
                     deleting === v.id && (
                       <>

@@ -1176,7 +1176,7 @@ button.hero-line:focus-visible { outline: 2px solid var(--gold); outline-offset:
 .moment:hover { z-index: 2; }
 .moment .hero-icon { border-radius: 50%; box-shadow: 0 0 0 2px var(--moment); background: var(--panel-2); }
 .moment > i { width: 8px; height: 8px; margin: 0 4px; border-radius: 50%; background: var(--moment); }
-.moment.assist, .moment.fight { top: 17px; height: 14px; }
+.moment.fight { top: 17px; height: 14px; }
 .moment.fight.down { top: 45px; }
 .moment.objective > i { border-radius: 1px; }
 .moment.objective.down > i { background: var(--bg); box-shadow: inset 0 0 0 2px var(--moment); }

@@ -29,6 +29,7 @@ pub enum Kind {
 pub enum MarkerKind {
     /// Set by the player with the hotkey or on the page.
     Mark,
+    /// These three are in recordings up to 0.3.5, at wrong times; the page leaves them out.
     Kill,
     Death,
     Assist,

@@ -20,12 +20,11 @@ const CLIP_BEFORE_S = 15;
 const CLIP_AFTER_S = 5;
 /** A video that breaks again this soon after loading it anew cannot be played. */
 const GIVE_UP_WITHIN_MS = 5000;
-const NOT_THERE_YET = "Map and objectives follow once the match is on deadlock-api.com.";
+const NOT_THERE_YET = "Kills, deaths, map and objectives follow once the match is on deadlock-api.com.";
 const KINDS: { kind: MomentKind; label: string }[] = [
   { kind: "mark", label: "Marks" },
   { kind: "kill", label: "Kills" },
   { kind: "death", label: "Deaths" },
-  { kind: "assist", label: "Assists" },
   { kind: "objective", label: "Objectives" },
 ];
 /** Kept for the next video of this session: the volume, the one to go back to after muting, and the map. */

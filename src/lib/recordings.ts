@@ -139,13 +139,6 @@ export function shiftFor(video: Pick<Recording, "startedAt" | "durationS" | "clo
 
 // ---------------------------------------------------------------- the list
 
-/** Which picture stands for a video, in seconds: shortly before the first kill, else from the middle. */
-export function pictureTime(video: Pick<Recording, "durationS" | "markers">): number {
-  const end = video.durationS ?? 0;
-  const kill = video.markers.find((m) => m.kind === "kill" && m.at > 1 && m.at < end);
-  return kill ? kill.at - 1 : end / 2;
-}
-
 /** "Today", "Yesterday" or "Mon, Dec 22". */
 export function dayLabel(unixMs: number, nowMs: number): string {
   const day = new Date(unixMs);
@@ -157,7 +150,7 @@ export function dayLabel(unixMs: number, nowMs: number): string {
 
 // ---------------------------------------------------------------- moments
 
-export const MOMENT_KINDS = ["mark", "kill", "death", "assist", "objective", "fight"] as const;
+export const MOMENT_KINDS = ["mark", "kill", "death", "objective", "fight"] as const;
 export type MomentKind = (typeof MOMENT_KINDS)[number];
 export type Moment = {
   kind: MomentKind;
@@ -178,9 +171,8 @@ type MatchPlayers = MatchTimes & {
 };
 
 /**
- * Everything worth jumping to, in order. Kills, deaths and assists come from the mod at first; once
- * the match is on deadlock-api.com, its exact times and heroes replace the kills and deaths. It names
- * nobody for assists, so those stay.
+ * Everything worth jumping to, in order: the player's own marks, and what happened once the match is on
+ * deadlock-api.com. Recordings up to 0.3.5 hold kills, deaths and assists too, up to minutes late.
  */
 export function moments(
   video: Pick<Recording, "startedAt" | "durationS" | "clock" | "shiftS" | "markers">,
@@ -189,11 +181,7 @@ export function moments(
   accountId: number | null,
 ): Moment[] {
   const me = match?.players.find((p) => p.account_id != null && p.account_id === accountId);
-  const out = video.markers.flatMap((m, i): Moment[] =>
-    me && (m.kind === "kill" || m.kind === "death")
-      ? []
-      : [{ kind: m.kind, at: m.at, heroId: null, label: null, ours: true, marker: m.kind === "mark" ? i : null }],
-  );
+  const out = video.markers.flatMap((m, i): Moment[] => (m.kind === "mark" ? [{ kind: "mark", at: m.at, heroId: null, label: null, ours: true, marker: i }] : []));
   if (match && me) {
     const add = (kind: MomentKind, gameS: number, rest: Partial<Moment>) =>
       out.push({ kind, at: videoTime(video, match, gameS), heroId: null, label: null, ours: true, marker: null, ...rest });

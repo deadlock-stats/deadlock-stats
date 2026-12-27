@@ -48,10 +48,9 @@ Test PC: RX 6600 XT, i5-11400F, 32 GB RAM, Windows 10 (19045), 1920 × 1080 at 1
 | Moment | Source | Available |
 | --- | --- | --- |
 | Marks | Hotkey during the match (`Ctrl+Shift+M`), or M while watching | At once |
-| Kills, deaths, assists | Build loader mod (v22), from the HUD's top bar | At once |
 | Kills and deaths with names, objectives, mid boss | Match metadata | After deadlock-api.com has the match |
 
-Once the metadata is there, it replaces the kills and deaths from the HUD. Assists have no times in it and always come from the mod. Street Brawl shows no objectives, because its buildings return every round.
+The HUD is no source for kills, deaths and assists: the game renews the K/D/A the mod reads when the player presses Tab, up to minutes after the kill. Recordings up to 0.3.5 still hold such markers, and the app leaves them out. Assists have no times in the metadata, so there are none. Street Brawl shows no objectives, because its buildings return every round.
 
 Match time and video time are tied together by the match clock the mod logs. Without the mod, the app counts from the match's `start_time`: the clock shows 0:00 about 44 s later (44 to 46 s in 6 of 6 logs, all bot matches). Pauses are taken from `match_pauses`. The player can shift the moments by hand.
 
@@ -63,7 +62,7 @@ Videos from other programs can be added. The app finds the match by the file's d
 
 - **Kills in a row:** at least two kills of the player, each within 20 s of the last.
 - **Team fights won:** the fights of the map replay (three or more kills close together), with more kills for the player's team, in which the player killed or died.
-- The times come from deadlock-api.com, so there are none before it has the match. The markers of a recording are no help: the game renews the K/D/A the mod reads when the player presses Tab, up to minutes after the kill.
+- The times come from deadlock-api.com, so there are none before it has the match.
 - A streak inside a fight is one scene. A scene starts 12 s before its first kill and ends 5 s after its last.
 
 The Clips tab suggests the newest three from the last five recordings. A scene goes away once a clip shows more than half of it, or when the player hides it (`hidden` in the video's JSON file). In 15 of one player's matches the rules found 33 scenes in 13 matches.

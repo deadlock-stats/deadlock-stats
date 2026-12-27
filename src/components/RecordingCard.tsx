@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Hero, MatchHistoryEntry } from "../lib/api";
 import { duration } from "../lib/format";
-import { pictureSrc } from "../lib/recordingData";
+import { pictureSrc, useCourse } from "../lib/recordingData";
 import { fileSize, type Recording } from "../lib/recordings";
 import { MiniStrip } from "./MomentStrip";
 import { HeroIcon, HeroPortrait, Icon } from "./ui";
@@ -15,6 +15,7 @@ export function RecordingCard({
   video,
   hero,
   match,
+  accountId,
   question,
   onOpen,
   onKeep,
@@ -23,6 +24,8 @@ export function RecordingCard({
   video: Recording;
   hero: Hero | undefined;
   match: MatchHistoryEntry | undefined;
+  /** The player whose kills and deaths the strip shows. */
+  accountId: number | null;
   /** Stands in for the last line while a deletion waits for a yes. */
   question: ReactNode;
   onOpen: () => void;
@@ -31,9 +34,8 @@ export function RecordingCard({
 }) {
   const ready = video.durationS != null;
   const end = video.durationS ?? 0;
-  const seen = (kind: string) => video.markers.filter((m) => m.kind === kind).length;
+  const course = useCourse(video, accountId, ready && match != null);
   const won = match ? match.match_result === match.player_team : null;
-  const score = match ? [match.player_kills, match.player_deaths, match.player_assists] : [seen("kill"), seen("death"), seen("assist")];
   const daysLeft = video.deletesAt != null ? Math.ceil((video.deletesAt - Date.now()) / DAY_MS) : null;
   const name = hero?.name ?? "Unknown hero";
   return (
@@ -44,12 +46,12 @@ export function RecordingCard({
           {!ready ? <span className="badge rec">Recording</span> : video.missing ? <span className="tag missing">File missing</span> : null}
           {ready && <span className="video-length num">{duration(end)}</span>}
         </span>
-        {ready && <MiniStrip markers={video.markers} end={end} />}
+        {ready && <MiniStrip moments={course} end={end} />}
         <span className="video-title">
           <HeroIcon hero={hero} size={24} title="" />
           <span className="video-name">{name}</span>
           {won != null && <span className={won ? "good" : "bad"}>{won ? "Win" : "Loss"}</span>}
-          {score.some((n) => n > 0) && <span className="num">{score.join("/")}</span>}
+          {match && <span className="num">{`${match.player_kills}/${match.player_deaths}/${match.player_assists}`}</span>}
         </span>
       </button>
       <div className="video-foot small">

@@ -1,10 +1,10 @@
 import { queryOptions, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { apiGet, call, matchMetadataSchema, query } from "./api";
 import { highlights, isSaved, MAX_HIGHLIGHTS, type Highlight } from "./highlights";
 import { useBackendValue, useTauriEvent } from "./live";
-import { pictureTime, type Marker, type RecorderState, type Recording } from "./recordings";
+import { moments, type Marker, type Moment, type RecorderState, type Recording } from "./recordings";
 
 const KEY = ["recordings"];
 
@@ -26,15 +26,37 @@ export type RecordingChange = { keep?: boolean; matchId?: number; shiftS?: numbe
 
 export const changeRecording = (id: string, change: RecordingChange) => call("change_recording", { id, change });
 
+// Without the Steam fallback: opening a video must not use the API's scarce Steam budget.
+const fetchMatch = (matchId: number | null) => apiGet(`/v1/matches/${matchId}/metadata${query({ disable_steam: "true" })}`, matchMetadataSchema);
+
 /** What happened in the match of a video. */
 export const matchQuery = (matchId: number | null) =>
   queryOptions({
     queryKey: ["match-metadata", matchId],
     enabled: matchId != null,
-    // Without the Steam fallback: opening a video must not use the API's scarce Steam budget.
-    queryFn: () => apiGet(`/v1/matches/${matchId}/metadata${query({ disable_steam: "true" })}`, matchMetadataSchema),
+    queryFn: () => fetchMatch(matchId),
     staleTime: Infinity,
   });
+
+/** Marks, kills and deaths for the card of a video. `onApi`: whether the match is on deadlock-api.com. */
+export function useCourse(video: Recording, accountId: number | null, onApi: boolean): Moment[] {
+  const match = useQuery({
+    queryKey: ["recording-course", video.matchId],
+    enabled: onApi && video.matchId != null,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    // Keeps only the deaths: a whole match is half a megabyte, and the list has many.
+    queryFn: async () => {
+      const { start_time, match_pauses, players } = (await fetchMatch(video.matchId)).match_info;
+      return {
+        start_time,
+        match_pauses,
+        players: players.map((p) => ({ account_id: p.account_id, player_slot: p.player_slot, team: p.team, hero_id: p.hero_id, death_details: p.death_details })),
+      };
+    },
+  });
+  return useMemo(() => moments(video, match.data ?? null, [], accountId), [video, match.data, accountId]);
+}
 
 /** Suggested clips come from this many of the newest recordings. */
 const SUGGEST_FROM = 5;
@@ -96,7 +118,7 @@ async function frame(v: Recording, at: number): Promise<Blob> {
 }
 
 async function takePicture(v: Recording) {
-  const blob = await frame(v, pictureTime(v));
+  const blob = await frame(v, (v.durationS ?? 0) / 2);
   await call("save_recording_picture", { id: v.id, jpeg: [...new Uint8Array(await blob.arrayBuffer())] });
 }
 
