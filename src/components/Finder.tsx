@@ -12,10 +12,12 @@ import { ErrorNote, HeroIcon, Icon, ItemIcon, Skeleton } from "./ui";
 const NAMES = 4;
 /** Many players share a name, so the list goes on below the fold. */
 const PLAYERS = 25;
+/** A pause in typing this long starts the player search: one answer is about 1 MB. */
+const PAUSE_MS = 300;
 
 type Hit = { key: string; group: "Heroes" | "Items" | "Players"; icon: ReactNode; text: string; note?: string; go: () => void };
 
-/** Players by Steam name. Asked only on Enter: names are looked up at deadlock-api.com. */
+/** Players by Steam name, looked up at deadlock-api.com. */
 function usePlayerSearch(name: string) {
   return useQuery({
     queryKey: ["steam-search", name],
@@ -36,7 +38,7 @@ function usePlayerSearch(name: string) {
   });
 }
 
-/** The search field in the title bar: heroes and items while typing, players on Enter. Ctrl+K gets there from everywhere. */
+/** The search field in the title bar: heroes and items while typing, players on Enter or once no hero or item is left. Ctrl+K gets there from everywhere. */
 export function Finder({ onHero, onItem, onPlayer }: { onHero: (id: number) => void; onItem: (item: Item) => void; onPlayer: (accountId: number) => void }) {
   const heroes = useHeroes();
   const items = useItems();
@@ -72,6 +74,7 @@ export function Finder({ onHero, onItem, onPlayer }: { onHero: (id: number) => v
   };
 
   const hits: Hit[] = [];
+  let onlyPlayers = false;
   if (name) {
     for (const p of players.data ?? []) {
       const played = p.matches_played_last_30d ?? 0;
@@ -93,6 +96,7 @@ export function Finder({ onHero, onItem, onPlayer }: { onHero: (id: number) => v
     }
     const id = parseAccountId(typed);
     if (id != null) hits.push({ key: "id", group: "Players", icon: <Icon name="profile" size={18} />, text: `Open account ${id}`, go: done(() => onPlayer(id)) });
+    else if (typed.length >= 2 && !hits.length && !heroes.isPending && !items.isPending) onlyPlayers = true;
     else if (typed.length >= 2)
       hits.push({
         key: "steam",
@@ -105,6 +109,13 @@ export function Finder({ onHero, onItem, onPlayer }: { onHero: (id: number) => v
         },
       });
   }
+
+  useEffect(() => {
+    if (!onlyPlayers) return;
+    const timer = window.setTimeout(() => setName(typed), PAUSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [onlyPlayers, typed]);
+
   const active = Math.min(at, hits.length - 1);
   const shown = open && typed !== "";
   useDismiss(box, shown, close);
@@ -120,8 +131,9 @@ export function Finder({ onHero, onItem, onPlayer }: { onHero: (id: number) => v
       if (hits.length) setAt((active + (e.key === "ArrowDown" ? 1 : -1) + hits.length) % hits.length);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (shown) hits[active]?.go();
-      else setOpen(true);
+      if (!shown) setOpen(true);
+      else if (onlyPlayers) setName(typed);
+      else hits[active]?.go();
     } else if (e.key === "Escape") {
       e.stopPropagation();
       input.current?.blur();
@@ -148,7 +160,7 @@ export function Finder({ onHero, onItem, onPlayer }: { onHero: (id: number) => v
         onFocus={() => setOpen(true)}
         onChange={(e) => {
           setText(e.target.value);
-          setName("");
+          if (e.target.value.trim() !== typed) setName("");
           setAt(0);
           setOpen(true);
         }}
@@ -176,10 +188,10 @@ export function Finder({ onHero, onItem, onPlayer }: { onHero: (id: number) => v
               </div>
             </div>
           ))}
-          {name && players.isPending && <Skeleton rows={4} height={32} />}
+          {(onlyPlayers || (name && players.isPending)) && <Skeleton rows={4} height={32} />}
           {name && players.error && <ErrorNote error={players.error} prefix="Search failed. " />}
           {name && players.data?.length === 0 && <p className="empty">No player found. Try a profile link.</p>}
-          {hits.length === 0 && !name && <p className="empty">No match.</p>}
+          {hits.length === 0 && !name && !onlyPlayers && <p className="empty">No match.</p>}
         </div>
       )}
     </div>
