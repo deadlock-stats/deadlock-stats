@@ -27,7 +27,8 @@ const REPORT_WINDOW_S: u64 = 48 * 3600;
 const CANCELLED_S: u64 = 5 * 60;
 /// Deadlock has the download key 11 s after the lobby closed (match of 2026-12-27).
 const SALTS_AFTER_S: u64 = 15;
-/// It is looked for again this many seconds after each try, in case Valve was slow.
+/// It is looked for again this many seconds after each try, in case Valve was slow. Sending a key
+/// that was found is tried again after the same waits, then after the last one each time.
 const SALTS_AGAIN_S: [u64; 3] = [60, 180, 600];
 /// Deadlock keeps the key until it is closed, so a match right after another does not lose it.
 const SALTS_WINDOW_S: u64 = 3 * 3600;
@@ -313,51 +314,79 @@ fn salts_due(m: &Wanted, looked: Option<&(usize, u64)>, now: u64) -> bool {
     }
 }
 
+/// `tries` counts the failed ones, `last` is when the newest of them was.
+fn send_due(tries: usize, last: u64, now: u64) -> bool {
+    let wait = tries.checked_sub(1).map_or(0, |i| SALTS_AGAIN_S[i.min(SALTS_AGAIN_S.len() - 1)]);
+    now >= last + wait
+}
+
 /// Hands the download keys of just finished matches to deadlock-api.com. Deadlock is read only
 /// between matches; a match that begins meanwhile ends the reading.
 pub async fn run_salts(api: Arc<ApiClient>, store: Arc<LocalMatches>, game: Arc<RwLock<GameState>>, enabled: Arc<AtomicBool>) {
     // How often each match's key was looked for since the app started, and when last.
     let mut looked: std::collections::HashMap<u64, (usize, u64)> = std::collections::HashMap::new();
+    // Keys that were found but not handed over yet, how often that failed, and when last.
+    let mut found: Vec<Salts> = Vec::new();
+    let (mut failed, mut failed_at) = (0, 0);
     loop {
         tokio::time::sleep(Duration::from_secs(5)).await;
-        if !enabled.load(Ordering::Relaxed) || !between_matches(game.read().await.phase) {
+        let phase = game.read().await.phase;
+        // A key that was found can also be sent once the game is closed.
+        if !enabled.load(Ordering::Relaxed) || !(between_matches(phase) || phase == GamePhase::NotRunning) {
             continue;
         }
         let now = now_s();
-        let wanted = store.without_salts(now).await;
+        let mut wanted = store.without_salts(now).await;
         looked.retain(|id, _| wanted.iter().any(|m| m.match_id == *id));
-        if !wanted.iter().any(|m| salts_due(m, looked.get(&m.match_id), now)) {
-            continue;
-        }
-        let started = Instant::now();
-        let (of, state, on) = (wanted.clone(), game.clone(), enabled.clone());
-        let may_read = move || on.load(Ordering::Relaxed) && state.try_read().is_ok_and(|s| between_matches(s.phase));
-        let read = tauri::async_runtime::spawn_blocking(move || salts::read_game(&of, may_read)).await;
-        let ms = started.elapsed().as_millis();
-        let found = match read.unwrap_or_else(|e| Err(e.to_string())) {
-            Ok(None) => {
-                crate::log_line(format_args!("[salts] a match began -> stopped reading ({ms} ms)"));
-                continue;
+        found.retain(|s| wanted.iter().any(|m| m.match_id == s.match_id));
+        wanted.retain(|m| !found.iter().any(|s| s.match_id == m.match_id));
+        if between_matches(phase) && wanted.iter().any(|m| salts_due(m, looked.get(&m.match_id), now)) {
+            let Some(new) = look_for_salts(&wanted, &game, &enabled).await else { continue };
+            for m in &wanted {
+                let tries = looked.entry(m.match_id).or_default();
+                *tries = (tries.0 + 1, now_s());
             }
-            Ok(Some(found)) => found,
-            Err(error) => {
-                crate::log_line(format_args!("[salts] reading failed: {error} ({ms} ms)"));
-                Vec::new()
+            if !new.is_empty() {
+                found.extend(new);
+                failed = 0;
             }
-        };
-        for m in &wanted {
-            let tries = looked.entry(m.match_id).or_default();
-            *tries = (tries.0 + 1, now_s());
         }
-        crate::log_line(format_args!("[salts] looked for {} matches -> {} found ({ms} ms)", wanted.len(), found.len()));
-        if found.is_empty() {
+        if found.is_empty() || !send_due(failed, failed_at, now_s()) {
             continue;
         }
         match send_salts(&api, &found).await {
-            Ok(()) => store.salts_sent(&found.iter().map(|s| s.match_id).collect::<Vec<_>>()).await,
-            Err(error) => crate::log_line(format_args!("[salts] sending failed: {error}")),
+            Ok(()) => {
+                store.salts_sent(&found.iter().map(|s| s.match_id).collect::<Vec<_>>()).await;
+                found.clear();
+            }
+            Err(error) => {
+                (failed, failed_at) = (failed + 1, now_s());
+                crate::log_line(format_args!("[salts] sending failed: {error}"));
+            }
         }
     }
+}
+
+/// Reads the game once for the keys of `wanted`. None when a match began meanwhile.
+async fn look_for_salts(wanted: &[Wanted], game: &Arc<RwLock<GameState>>, enabled: &Arc<AtomicBool>) -> Option<Vec<Salts>> {
+    let started = Instant::now();
+    let (of, state, on) = (wanted.to_vec(), game.clone(), enabled.clone());
+    let may_read = move || on.load(Ordering::Relaxed) && state.try_read().is_ok_and(|s| between_matches(s.phase));
+    let read = tauri::async_runtime::spawn_blocking(move || salts::read_game(&of, may_read)).await;
+    let ms = started.elapsed().as_millis();
+    let found = match read.unwrap_or_else(|e| Err(e.to_string())) {
+        Ok(None) => {
+            crate::log_line(format_args!("[salts] a match began -> stopped reading ({ms} ms)"));
+            return None;
+        }
+        Ok(Some(found)) => found,
+        Err(error) => {
+            crate::log_line(format_args!("[salts] reading failed: {error} ({ms} ms)"));
+            Vec::new()
+        }
+    };
+    crate::log_line(format_args!("[salts] looked for {} matches -> {} found ({ms} ms)", wanted.len(), found.len()));
+    Some(found)
 }
 
 async fn send_salts(api: &ApiClient, salts: &[Salts]) -> Result<(), String> {
@@ -451,6 +480,13 @@ mod tests {
         assert!(!salts_due(&m, None, 1010) && salts_due(&m, None, 9000));
         assert!(!salts_due(&m, Some(&(1, 9000)), 9010) && salts_due(&m, Some(&(1, 9000)), 9060));
         assert!(!salts_due(&m, Some(&(4, 9000)), 99_000), "given up");
+    }
+
+    #[test]
+    fn a_key_that_was_not_taken_is_sent_again_with_waits() {
+        assert!(send_due(0, 0, 1000), "a new key goes out at once");
+        assert!(!send_due(1, 1000, 1059) && send_due(1, 1000, 1060));
+        assert!(!send_due(9, 1000, 1599) && send_due(9, 1000, 1600), "until the match is too old");
     }
 
     #[test]
