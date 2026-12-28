@@ -24,8 +24,6 @@ export type CounterPick = {
   expected: number;
   vs: Pairing[];
   with: Pairing[];
-  /** Fewest matches in any of the pairings; small means the estimate leans on the base rate. */
-  minMatches: number;
 };
 
 /** Matches of prior weight: a pairing with this many matches counts half observed, half base rate. */
@@ -91,7 +89,6 @@ export function rankCounterPicks(
       expected: logistic(total),
       vs,
       with: with_,
-      minMatches: Math.min(...[...vs, ...with_].map((p) => p.matches)),
     });
   }
   return picks.sort((a, b) => b.expected - a.expected);

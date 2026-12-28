@@ -35,7 +35,6 @@
   --good: #5ccb8b;
   --bad: #ef6b61;
   --warn: #e8b24a;
-  /* Lane colours as the game draws them on the minimap. */
   /* Tier ramp: polished brass down to rust. No team hue, so tiers never read as a side. */
   --tier-s: var(--gold);
   --tier-a: #cfae72;
@@ -315,7 +314,6 @@ main > * + .note { margin-top: 16px; }
 /* Several lines: the first one is the name of the thing. */
 .tooltip.lines::first-line { font-weight: 650; }
 .field { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-sm); }
-.filters { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .hotkey-row { display: flex; gap: 10px; align-items: center; }
 .btn.hotkey { min-width: 132px; justify-content: center; font-variant-numeric: tabular-nums; }
 .btn.hotkey.listening { border-color: var(--gold); color: var(--gold); }
@@ -356,9 +354,6 @@ main:has(.hero-stats) { padding-bottom: 12px; }
   .hero-stats .hero-focus-cell:nth-child(n + 7), .hero-stats .match-table :is(.souls, .length) { display: none; }
 }
 /* Profile: rank and performance over the last matches */
-.chart { position: relative; }
-.chart svg { display: block; width: 100%; height: auto; overflow: visible; cursor: crosshair; }
-.chart svg:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: var(--r-chip); }
 .chart-grid { stroke: var(--line); stroke-width: 1; }
 .chart-tick { fill: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .chart-line { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
@@ -699,7 +694,6 @@ button.ledger-open:hover { background: var(--panel-2); }
 .settings > .note { grid-column: 1 / -1; }
 .settings-group { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 @media (max-width: 1100px) { .settings { grid-template-columns: minmax(0, 1fr); max-width: 780px; } }
-.steps { margin: 0; padding-left: 20px; line-height: 1.7; }
 
 /* ---------- Overlay: no scrolling, no motion, sized to content by Overlay.tsx ---------- */
 html:has(.overlay), body:has(.overlay) { overflow: hidden; background: var(--bg); }

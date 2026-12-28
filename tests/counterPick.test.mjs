@@ -23,7 +23,6 @@ test("puts the hero that beats the enemy first", () => {
   );
   assert.ok(picks[0].expected > 0.55 && picks[0].expected < 0.6, "shrunk toward the base rate");
   assert.equal(picks[1].expected, 0.5);
-  assert.equal(picks[1].minMatches, 0);
   assert.ok(picks[0].vs[0].shift > 0 && picks[2].vs[0].shift < 0);
 });
 
