@@ -70,6 +70,7 @@ These hold for every change. When one fights the task, stop and ask the user bef
 - Keep the overlay cheap: no animation, no polling of its own, no focus. It reuses the main window's data through events.
 - Log in the backend with `log_line` (`[area] what -> result (ms)`); the frontend does not log. See [logging-best-practices](.claude/skills/logging-best-practices/SKILL.md).
 - Use Rust edition 2024. Verify Rust changes with `pnpm test:rust` and `pnpm check:rust`.
+- Build Rust into `src-tauri/target`; each further target folder takes several GB. When a build needs its own (`--target-dir`, `CARGO_TARGET_DIR`), put it in your scratchpad and delete that folder before you finish.
 - Write tests that catch a regression nothing else does; follow [testing](.claude/context/TESTING.md).
 - Commit on the current branch with `type(scope): description`, see [git-conventions](.claude/skills/git-conventions/SKILL.md). Commit and push only when the user says so.
 
