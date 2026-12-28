@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { fileOf, keyOf, unpack } from "../demo/recorded.ts";
 import { LANE_END_S } from "../src/lib/phases.ts";
 import { readMatch } from "../src/lib/strengths.ts";
-import { matchById, matchesOf, OWN, people, setCurve } from "../demo/world.ts";
+import { positionAt, tracks } from "../src/lib/replay.ts";
+import { matchById, matchesOf, OWN, people, replayOf, setCurve } from "../demo/world.ts";
 
 const data = new URL("../demo/public/data/", import.meta.url);
 const read = (path) => {
@@ -43,6 +44,22 @@ test("a match looks the same from a player's list and opened by its id", () => {
   }
   for (const { id } of people) for (const m of matchesOf(id)) assert.equal(new Set(m.players.map((p) => p.account_id)).size, 12, `a player twice in ${m.id}`);
   assert.ok(matchesOf(OWN).every((m, i, all) => i === 0 || (m.start < all[i - 1].start && m.id < all[i - 1].id)), "newest first");
+});
+
+test("the map replay has everyone on the map, and off it only while dead", () => {
+  setCurve(read("/v1/analytics/player-performance-curve?resolution=0&min_average_badge=61&max_average_badge=66"));
+  for (const m of matchesOf(OWN, 5)) {
+    const players = m.players.map((p) => ({ player_slot: p.slot, hero_id: p.hero_id, team: p.team, death_details: p.death_details.map((d) => ({ game_time_s: d.game_time_s, death_duration_s: d.duration })) }));
+    for (const track of tracks(replayOf(m, 10752), players, m.duration)) {
+      const { death_details } = players.find((p) => p.player_slot === track.slot);
+      for (let t = 0; t <= m.duration; t += 5) {
+        const at = positionAt(track, t);
+        const dead = death_details.some((d) => t >= d.game_time_s && t < d.game_time_s + d.death_duration_s);
+        assert.equal(at == null, dead, `slot ${track.slot} at ${t} s in ${m.id}`);
+        if (at) assert.ok(at.x > 0 && at.x < 1 && at.y > 0 && at.y < 1, `slot ${track.slot} at ${t} s in ${m.id}`);
+      }
+    }
+  }
 });
 
 test("the recorded ranks hold every number the profile compares a match with", () => {

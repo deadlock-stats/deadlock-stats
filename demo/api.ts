@@ -1,7 +1,7 @@
 // Answers the app's API paths: statistics without players come from recorded files, everything about
 // players from the made-up world.
 import { fileOf, keyOf, unpack } from "./recorded";
-import { badgeAt, COUNT, heroStatsOf, matchById, matchesOf, NOW, OWN, people, person, rng, setCurve, setShop, type Curve, type DemoMatch } from "./world";
+import { badgeAt, COUNT, heroStatsOf, matchById, matchesOf, NOW, OWN, people, person, replayOf, setCurve, setShop, type Curve, type DemoMatch } from "./world";
 
 const NOT_RECORDED = { status: null, message: "The demo only has the last 14 days of all ranks. The app has every rank and period." };
 const files = new Map<string, Promise<Record<string, unknown>>>();
@@ -66,27 +66,10 @@ function bulk(m: DemoMatch, only: Set<number> | null) {
 }
 
 function detail(m: DemoMatch, radius: number) {
-  const steps = 90;
-  const r = rng(m.id + 7);
   return {
     match_info: {
       match_id: m.id, start_time: m.start, duration_s: m.duration, winning_team: m.winner, game_mode: 1,
-      replay: {
-        radius, steps,
-        // From base down the lane, then wandering: enough to show how the replay works.
-        players: m.players.map((p) => {
-          const side = p.team === 0 ? 1 : -1;
-          const phase = r() * 6;
-          const at = (i: number) => {
-            const t = i / steps;
-            const out = Math.min(1, i / 4);
-            const lane = [-7000, 0, 7000][p.lane]! * out;
-            const roam = Math.max(0, t - 0.25);
-            return [lane * (1 - roam) + Math.sin(i / 3 + phase) * 6000 * roam, side * -(9500 - 8200 * out) + side * Math.sin(i / 4 + phase) * 7000 * roam + side * (m.winner === p.team ? 1 : -1) * roam * 4500] as const;
-          };
-          return { player_slot: p.slot, x: Array.from({ length: steps }, (_, i) => Math.round(at(i)[0])), y: Array.from({ length: steps }, (_, i) => Math.round(at(i)[1])) };
-        }),
-      },
+      replay: replayOf(m, radius),
       objectives: [1, 3, 4, 5, 7, 8].flatMap((o, i) => [
         { team: 1 - m.winner, team_objective_id: o, destroyed_time_s: Math.round(620 + i * (m.duration - 700) / 6) },
         { team: m.winner, team_objective_id: o, destroyed_time_s: i < 3 ? Math.round(760 + i * 380) : 0 },

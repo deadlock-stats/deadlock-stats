@@ -176,6 +176,44 @@ export function matchById(id: number): DemoMatch | null {
   return account > 0 && i < COUNT(account) ? build(account, i) : null;
 }
 
+/** How long before a death the way leads to where it is marked. */
+const DEATH_WALK_S = 40;
+
+/**
+ * Everyone's way as `matchcache.rs` hands it to the app: a point per second on the minimap's square,
+ * x to the right and y down, -1 while dead. From base down the lane, then wandering.
+ */
+export function replayOf(m: DemoMatch, radius: number) {
+  const steps = 1023;
+  const r = rng(m.id + 7);
+  const step = (at: number) => Math.round(Math.min(1, Math.max(0, (at + radius) / (2 * radius))) * steps);
+  const players = m.players.map((p) => {
+    const side = p.team === 0 ? 1 : -1;
+    const phase = r() * 6;
+    const way = (second: number): [number, number] => {
+      const t = second / m.duration;
+      const i = t * 90;
+      const out = Math.min(1, i / 4);
+      const roam = Math.max(0, t - 0.25);
+      return [
+        [-7000, 0, 7000][p.lane]! * out * (1 - roam) + Math.sin(i / 3 + phase) * 6000 * roam,
+        side * -(9500 - 8200 * out) + side * Math.sin(i / 4 + phase) * 7000 * roam + side * (m.winner === p.team ? 1 : -1) * roam * 4500,
+      ];
+    };
+    const [x, y]: [number[], number[]] = [[], []];
+    for (let second = 0; second <= m.duration; second++) {
+      const dead = p.death_details.some((d) => second >= d.game_time_s && second < d.game_time_s + d.duration);
+      const [wayX, wayY] = way(second);
+      const next = p.death_details.find((d) => d.game_time_s >= second && d.game_time_s < second + DEATH_WALK_S);
+      const near = next ? 1 - (next.game_time_s - second) / DEATH_WALK_S : 0;
+      x.push(dead ? -1 : step(wayX + ((next?.x ?? 0) - wayX) * near));
+      y.push(dead ? -1 : step(-(wayY + ((next?.y ?? 0) - wayY) * near)));
+    }
+    return { player_slot: p.slot, x, y };
+  });
+  return { radius, steps, players };
+}
+
 /** The rank after match `i` of the own player: climbs from Emissary 1 with some ups and downs. */
 export function badgeAt(account: number, i: number): number {
   const p = person(account);
