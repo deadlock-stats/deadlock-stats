@@ -186,6 +186,11 @@ function MainWindow({ start }: { start: PageId }) {
             <span className="status-dot" aria-hidden="true" />
             {status}
           </div>
+          {update.phase === "available" && update.error && (
+            <p className="small bad ellipsis flat" role="alert" title={update.error}>
+              Update failed: {update.error}
+            </p>
+          )}
           {(update.phase === "available" || update.phase === "downloading") && (
             <button
               type="button"

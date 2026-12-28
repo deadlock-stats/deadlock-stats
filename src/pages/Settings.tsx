@@ -282,15 +282,17 @@ function UpdatePanel(props: PanelProps) {
       : update.phase === "none"
         ? "Up to date."
         : update.phase === "available"
-          ? `Version ${update.version} is out.`
+          ? update.error
+            ? `Could not install version ${update.version}: ${update.error}`
+            : `Version ${update.version} is out.`
           : update.phase === "downloading"
             ? `Downloading version ${update.version}${update.progress != null ? ` (${Math.round(update.progress * 100)}%)` : ""} …`
             : update.phase === "error"
-              ? `${update.version ? `Could not install version ${update.version}` : "Could not check for updates"}: ${update.error}`
+              ? `Could not check for updates: ${update.error}`
               : "Checked when the window opens and every six hours.";
   return (
     <Panel title="Updates" aside={version && <span className="num">v{version}</span>}>
-      <p className={`small${update.phase === "error" ? " bad" : ""}`} role="status" style={{ margin: "0 0 10px" }}>
+      <p className={`small${update.error ? " bad" : ""}`} role="status" style={{ margin: "0 0 10px" }}>
         {line}
       </p>
       <div className="row" style={{ gap: 8 }}>

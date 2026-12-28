@@ -12,6 +12,7 @@ export type UpdateState = {
   version?: string;
   /** 0..1 while downloading, when the size is known. */
   progress?: number;
+  /** Why the check failed, or with "available" why installing did: the update stays on offer. */
   error?: string;
 };
 
@@ -54,7 +55,7 @@ export async function installUpdate(): Promise<void> {
   const version = pending.version;
   let total = 0;
   let done = 0;
-  set({ ...state, phase: "downloading", progress: undefined });
+  set({ phase: "downloading", version });
   try {
     await call<null>("hold_page", { on: true });
     await pending.downloadAndInstall((event) => {
@@ -66,7 +67,7 @@ export async function installUpdate(): Promise<void> {
     });
     await relaunch();
   } catch (e) {
-    set({ phase: "error", version, error: errorText(e) });
+    set({ phase: "available", version, error: errorText(e) });
     call<null>("hold_page", { on: false }).catch(() => {});
   }
 }
