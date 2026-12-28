@@ -81,12 +81,12 @@ export function RecordingPlayer({
   const range = clip ?? scene;
   const shown = useMemo(() => all.filter((m) => !hidden.has(m.kind)), [all, hidden]);
 
-  const { map, missing } = useReplayMap(match);
+  const { map, missing, error: mapError } = useReplayMap(match);
   const players = match?.players;
   const kills = useMemo(() => killEvents(players ?? [], match?.replay?.radius ?? 1), [players, match]);
   const mapTime = useRef(0);
   const drawMap = useRef<() => void>(() => {});
-  const mapLoads = video.matchId != null && (meta.isPending || (match != null && !missing && !map));
+  const mapLoads = video.matchId != null && (meta.isPending || (match != null && !missing && !map && !mapError));
   const withMap = mapView.on && map != null;
   /** Moves the map to the picture on screen. */
   const follow = useCallback(() => {
@@ -441,6 +441,7 @@ export function RecordingPlayer({
         )}
         {error && <ErrorNote error={error} />}
         {notThereYet ? <p className="small muted">{NOT_THERE_YET}</p> : meta.isLoadingError ? <ErrorNote error={meta.error} /> : null}
+        {mapView.on && match && !missing && mapError && <ErrorNote error={mapError} prefix="Map not available. " />}
         {all.length === 0 && !meta.isFetching && !notThereYet && <p className="small muted">Nothing marked. Press M while watching.</p>}
         {video.matchId == null && picker}
       </div>

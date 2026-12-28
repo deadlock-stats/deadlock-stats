@@ -15,6 +15,7 @@ import {
   type ReplayPlayer,
   type Track,
 } from "../lib/replay";
+import { loadingError } from "../lib/retry";
 
 /** Length of the line behind each player. */
 const TRAIL_S = 10;
@@ -42,7 +43,7 @@ export function useReplayMap(match: ReplayMatch | null): { map: MapPicture | nul
           ? "This match was played on an older map."
           : null;
   const ready = match && !missing && map.data;
-  return { map: ready ? { image: ready.images.minimap, positions: ready.objective_positions } : null, missing, error: map.error };
+  return { map: ready ? { image: ready.images.minimap, positions: ready.objective_positions } : null, missing, error: loadingError(map) };
 }
 
 /**

@@ -214,7 +214,7 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
       )}
       {list.isPending ? (
         <Skeleton />
-      ) : list.error ? (
+      ) : list.isLoadingError ? (
         <ErrorNote error={list.error} />
       ) : rows.length === 0 ? (
         suggestions.length === 0 && (
