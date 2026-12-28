@@ -428,7 +428,7 @@ Explanations live in `<details class="why">` instead of paragraphs: "How to read
 The icons are one authored set on a 24-unit grid, drawn as 1.8 stroke with round caps and joins in `currentColor`. They are 18px in the nav, 16px in buttons, 13 to 15px in tiny buttons, notes and search fields, and 14px in the overlay bar. There are no icon fonts and no emoji. The Discord and GitHub logos are the exception: filled, 13px, Dust like their labels, without a box around them.
 
 ### Tables and Rows
-Headers are labels (11px, 600, uppercase, Dust, no wrap) above a hairline. Cells are 7px 10px with hairline separators. Clickable rows fill to Panel Raised on hover, and the selected row takes Gold Wash. Build items are a 32 to 36px item tile beside a 13px/600 name and an 11px stats line (win rate or delta, then sample, then buy time or "vs" hero icons). They fill to Panel Raised on hover. Your own player or scoreboard row carries an 8% gold wash, fading by 60%, and your name in gold. Match scoreboard rows start with the place among all 12 players and its grade, the first three in Bone. They show the player's six most expensive final items at 22px, below 1160px under the name.
+Headers are labels (11px, 600, uppercase, Dust, no wrap) above a hairline. Cells are 7px 10px with hairline separators. Clickable rows fill to Panel Raised on hover, and the selected row takes Gold Wash. Build items are a 32 to 36px item tile beside a 13px/600 name and an 11px stats line (win rate or delta, then sample, then buy time or "vs" hero icons). They fill to Panel Raised on hover. Your own player or scoreboard row carries an 8% gold wash, fading by 60%, and your name in gold. Match scoreboard rows start with the place among all 12 players and its grade, the first three in Cream. They show the player's six most expensive final items at 22px, below 1160px under the name.
 
 ### Feedback
 - **Note:** an inline row with a 15px leading icon on Panel Raised with a strong hairline, 10px 12px padding and 12.5px text. The info icon is gold. Warn and error variants tint the fill and border and colour the icon. The plain variant, for notices inside a card, drops the box: no fill, no border, no padding, Dust text. Errors use `role="alert"`, and roster waits use `role="status"` with a "Load now" tiny button.
@@ -462,7 +462,7 @@ The compact twin of the Live page: the teams stand side by side, team heads beco
 ### Don't:
 - **Don't** animate, transition or scroll anything in the overlay window.
 - **Don't** let green, red, amber or sapphire carry meaning without a number, a sign or a word.
-- **Don't** use Amber Hand or Sapphire Flame anywhere but team heads and the souls lead chart, and never for tiers.
+- **Don't** use Amber Hand or Sapphire Flame anywhere but team heads, the souls lead chart and the map replay, and never for tiers.
 - **Don't** use gold as decoration or as a section colour. It means action, selection, focus or "you".
 - **Don't** set labels, buttons, body text, notes or table cells in Big Shoulders, and don't add a third face. Cascadia Mono is for inline code only.
 - **Don't** place an uppercase label above a heading as a kicker. Labels name a group of items or a row, never a heading.

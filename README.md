@@ -20,7 +20,7 @@ A free, open source companion app for Windows and Linux.
 </div>
 
 > **No Overwolf. No ads. No account. No tracking.**
-> Deadlock Stats is built around your privacy. It has no server of its own, sends no usage data and never touches the game process. [How that works](#privacy)
+> Deadlock Stats is built around your privacy. It has no server of its own, sends no usage data and stays out of the game's process during a match. [How that works](#privacy)
 
 ## Features
 

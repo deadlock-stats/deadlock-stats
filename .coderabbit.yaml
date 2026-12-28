@@ -26,7 +26,8 @@ reviews:
       instructions: >-
         The section "Hard Rules" in AGENTS.md is binding, and a break of it is the most important thing
         to report: no access to the game process (memory reading, injection, hooking, input simulation,
-        opening its process), no Overwolf or other overlay SDK, no telemetry, account, login or backend,
+        opening its process) except the finished match's download key that salts.rs reads, never during
+        a match, no Overwolf or other overlay SDK, no telemetry, account, login or backend,
         no keys or tokens in the code, no new writes into game or Steam files, no upload of recordings.
         Report every new dependency and every new host the app contacts. Other conventions in AGENTS.md
         and .claude/context are guidelines.
