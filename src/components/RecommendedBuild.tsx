@@ -117,8 +117,8 @@ export function RecommendedBuildView({ heroId, enemyIds, filters, heroById }: Pr
     <details className="why build-legend">
       <summary>How to read this</summary>
       <p>
-        Win rate, purchases, average buy time. Counter: points above the item's usual win rate. If ahead: strong when bought before 10
-        minutes.
+        Win rate, purchases, average buy time. Lane and Mid game: a common item gives way to one that clearly helps more for the same price.
+        Counter: points above the item's usual win rate. If ahead: strong when bought before 10 minutes.
       </p>
     </details>
     </>

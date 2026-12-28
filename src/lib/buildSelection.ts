@@ -1,4 +1,4 @@
-import type { Item, ItemStatsRow } from "./api";
+import type { Item, ItemStatsRow, ItemValue } from "./api";
 import { wilsonLower } from "./wilson.ts";
 
 /**
@@ -34,6 +34,8 @@ export type PhaseBuild = {
   average: number;
 };
 
+/** A core item is bought in at least this share of the hero's matches. */
+const CORE_PICK_RATE = 0.12;
 /** Early items from this price on are bought by players who are ahead. */
 const AHEAD_MIN_COST = 1600;
 /** A price tier needs this many purchases before its own average is trusted. */
@@ -97,7 +99,7 @@ export function phaseBuild(phase: PhaseBuild["phase"], rows: ItemStatsRow[] | un
   if (hit && hit.itemById === itemById && hit.heroMatches === heroMatches) return hit.build;
   const { rated, average } = rate(rows ?? [], itemById, heroMatches);
   const core = rated
-    .filter((r) => r.pickRate >= 0.12)
+    .filter((r) => r.pickRate >= CORE_PICK_RATE)
     .sort((a, b) => b.score - a.score)
     .slice(0, 6);
   const coreIds = new Set(core.map((r) => r.item.id));
@@ -202,8 +204,41 @@ export const BUILD_SECTIONS = [
   { id: "optional", label: "Optional", short: "Extra", hint: "situational" },
 ] as const;
 
-/** The build out of the rated phases and counters. Every item appears once, in the first section that takes it. */
-export function selectBuild(phases: PhaseBuild[], counterItems: CounterItem[], byEnemy: EnemyCounters[]): RecommendedBuild {
+/**
+ * Swaps an item for one of the same price that clearly helps more: the intervals of their values do
+ * not overlap. The build stays as expensive, and close calls stay with what players buy anyway.
+ * `seen` keeps the old items, so they do not come back as an extra.
+ */
+function swapForBetter(picked: RatedItem[], phase: PhaseBuild | undefined, values: ItemValue[] | undefined, seen: Set<number>) {
+  if (!phase || !values) return picked;
+  const valueOf = new Map(values.map((v) => [v.item_id, v]));
+  const valued = (rows: RatedItem[]) =>
+    rows.flatMap((r) => {
+      const value = valueOf.get(r.item.id);
+      return value ? [{ r, value }] : [];
+    });
+  const build = [...picked];
+  const candidates = valued(phase.rated.filter((r) => r.pickRate >= CORE_PICK_RATE && !seen.has(r.item.id)));
+  for (const better of candidates.sort((a, b) => b.value.wpa_low - a.value.wpa_low)) {
+    const [worst] = valued(build.filter((r) => r.item.cost === better.r.item.cost)).sort((a, b) => a.value.wpa - b.value.wpa);
+    if (!worst || better.value.wpa_low <= worst.value.wpa_high) continue;
+    build[build.indexOf(worst.r)] = better.r;
+    seen.add(better.r.item.id);
+  }
+  return build;
+}
+
+/**
+ * The build out of the rated phases and counters. Every item appears once, in the first section that
+ * takes it. `values` holds the items' values per phase, in the order of `phases`; without them the
+ * build is what players buy and win with.
+ */
+export function selectBuild(
+  phases: PhaseBuild[],
+  counterItems: CounterItem[],
+  byEnemy: EnemyCounters[],
+  values: (ItemValue[] | undefined)[] = [],
+): RecommendedBuild {
   const against = new Map<number, { enemies: number[]; delta: number; item: Item; matches: number }>();
   for (const e of byEnemy) {
     for (const x of e.items) {
@@ -230,17 +265,20 @@ export function selectBuild(phases: PhaseBuild[], counterItems: CounterItem[], b
       .slice(0, n)
       .map((r) => {
         seen.add(r.item.id);
-        return entry(r);
+        return r;
       });
   const [early, mid, late] = phases;
   // The lane is what players actually start with: the most bought early items that do not
   // lose against items of the same price, in the order they are usually bought.
   const starters = (early?.rated ?? [])
-    .filter((r) => r.pickRate >= 0.12 && r.delta >= -0.02)
+    .filter((r) => r.pickRate >= CORE_PICK_RATE && r.delta >= -0.02)
     .sort((a, b) => b.pickRate - a.pickRate);
-  const lane = take(starters, 6).sort((a, b) => (a.avgBuyS ?? Infinity) - (b.avgBuyS ?? Infinity));
-  const midItems = take(mid?.core ?? [], 6);
+  const lanePicks = take(starters, 6);
+  const midPicks = take(mid?.core ?? [], 6);
   const lateItems = take(late?.core ?? [], 6);
+  // The late game stays: there the values did not pick better than the win rate does.
+  const laneItems = swapForBetter(lanePicks, early, values[0], seen).sort((a, b) => (a.avgBuyS ?? Infinity) - (b.avgBuyS ?? Infinity));
+  const midItems = swapForBetter(midPicks, mid, values[1], seen);
 
   // Whole-team counters first, then the strongest single-enemy counters.
   const counterEntries: BuildEntry[] = [];
@@ -278,7 +316,14 @@ export function selectBuild(phases: PhaseBuild[], counterItems: CounterItem[], b
     .slice(0, 4)
     .map(({ r, phase }) => entry(r, phase));
 
-  return { lane, mid: midItems, late: lateItems, counter: counterEntries.slice(0, 6), ahead, optional };
+  return {
+    lane: laneItems.map((r) => entry(r)),
+    mid: midItems.map((r) => entry(r)),
+    late: lateItems.map((r) => entry(r)),
+    counter: counterEntries.slice(0, 6),
+    ahead: ahead.map((r) => entry(r)),
+    optional,
+  };
 }
 
 /** Whether the build has items of its own; counters alone are none to play. */

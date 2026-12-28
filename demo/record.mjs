@@ -104,6 +104,10 @@ await each(heroIds, async (hero) => {
   await ask("min_bought_at_s=600&max_bought_at_s=1500&min_matches=30");
   await ask("min_bought_at_s=1500&min_matches=30");
   await ask("min_matches=50");
+  for (const rest of ["max_bought_at_s=600", "min_bought_at_s=600&max_bought_at_s=1500"]) {
+    const path = `/v1/analytics/item-wpa-stats?hero_ids=${hero}&${rest}`;
+    save(path, pack(await get(`${path}&${since(14)}`), ["item_id", "wpa", "wpa_low", "wpa_high"]));
+  }
   await ask("bucket=imbued_ability&min_matches=20", ["bucket", "item_id", "wins", "losses", "matches"]);
   // The own hero against everyone, the others against the live match's enemies.
   const enemies = hero === OWN_HERO ? heroIds : LIVE_HEROES.slice(6);

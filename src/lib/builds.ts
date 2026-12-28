@@ -6,6 +6,7 @@ import {
   apiGet,
   buildSearchSchema,
   heroBuildStatsSchema,
+  itemValueSchema,
   itemStatsRowSchema,
   query,
   type Item,
@@ -55,6 +56,40 @@ export function usePhaseBuild(heroId: number | null, filters: Filters) {
     isPending: heroId != null && (items.isPending || heroStats.isPending || results.some((r) => r.isPending)),
     error: loadingError(items, heroStats, ...results),
   };
+}
+
+/** A build has to be in the game before the first purchase, so it does not wait longer for the values. */
+const VALUES_WAIT_MS = 20_000;
+
+/**
+ * What the items add to the chance to win, for the lane and the mid game. The API calls this
+ * experimental: when it fails or takes too long, the build does without for as long as it is shown,
+ * so items do not change under the player's eyes.
+ */
+function useItemValues(heroId: number | null, filters: Filters) {
+  const results = useQueries({
+    queries: PHASES.slice(0, 2).map((phase) => ({
+      queryKey: ["item-values", heroId, phase.id, filters],
+      enabled: heroId != null,
+      retry: false,
+      retryOnMount: false,
+      queryFn: () =>
+        Promise.race([
+          apiGet(
+            `/v1/analytics/item-wpa-stats${query({
+              ...filterParams(filters),
+              hero_ids: heroId ?? undefined,
+              min_bought_at_s: phase.min || undefined,
+              max_bought_at_s: phase.max,
+            })}`,
+            z.array(itemValueSchema),
+          ),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("The item values took too long.")), VALUES_WAIT_MS)),
+        ]),
+    })),
+  });
+  const values = useMemo(() => results.map((r) => r.data), [results.map((r) => r.dataUpdatedAt).join()]);
+  return { values, isPending: heroId != null && results.some((r) => r.isPending) };
 }
 
 /**
@@ -236,12 +271,13 @@ export function useCommunityBuilds(heroId: number | null, highElo = false) {
  */
 export function useRecommendedBuild(heroId: number | null, enemyIds: number[], filters: Filters) {
   const build = usePhaseBuild(heroId, filters);
+  const { values, isPending: valuesPending } = useItemValues(heroId, filters);
   const counter = useCounterItems(heroId, enemyIds, filters);
 
   const rec: RecommendedBuild | null = useMemo(() => {
-    if (heroId == null || build.isPending || build.error) return null;
-    return selectBuild(build.phases, counter.counterItems, counter.byEnemy);
-  }, [heroId, build.phases, build.isPending, build.error, counter.counterItems, counter.byEnemy]);
+    if (heroId == null || build.isPending || build.error || valuesPending) return null;
+    return selectBuild(build.phases, counter.counterItems, counter.byEnemy, values);
+  }, [heroId, build.phases, build.isPending, build.error, values, valuesPending, counter.counterItems, counter.byEnemy]);
 
   return {
     /** Null while it loads and when its items could not be loaded (`error`). */

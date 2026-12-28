@@ -45,6 +45,18 @@ test("a counter has to win more than the item does anyway", () => {
   assert.deepEqual(selectCounters(base, [lucky], items, HERO_MATCHES).counterItems, [], "40 games are too few");
 });
 
+test("an item gives way only to a clearly better one of the same price", () => {
+  const lane = [row(1, 0.6, 0.5, 60), row(2, 0.5, 0.5, 300), row(3, 0.05, 0.5), row(5, 0.3, 0.5, 200), row(6, 0.2, 0.44, 100)];
+  const value = (item_id, wpa, error = 0.3) => ({ item_id, wpa, wpa_low: wpa - error, wpa_high: wpa + error });
+  const picked = (...values) => selectBuild(phases(lane), [], [], [values]);
+  assert.deepEqual(ids(picked().lane), [1, 5, 2], "6 loses against its price");
+  const better = picked(value(1, 0), value(2, 0), value(3, 5), value(5, -0.5), value(6, 0.8));
+  assert.deepEqual(ids(better.lane), [1, 6, 2], "3 is rare, 6 takes the place of 5");
+  assert.ok(!Object.values(better).flatMap(ids).includes(5), "the old item is no extra either");
+  assert.deepEqual(ids(picked(value(5, 0), value(6, 0.5)).lane), [1, 5, 2], "too close to call");
+  assert.deepEqual(ids(picked(value(1, -2), value(6, 0.8)).lane), [1, 5, 2], "1 costs less, the value of 5 is unknown");
+});
+
 test("without statistics there is no build, even with counters", () => {
   const { counterItems, byEnemy } = selectCounters([row(8, 0.4, 0.45)], [{ heroId: 77, rows: [row(8, 0.1, 0.55)] }], items, HERO_MATCHES);
   const build = selectBuild(phases(), counterItems, byEnemy);
