@@ -5,7 +5,7 @@
 
 use super::patterns::PATTERNS;
 use super::state::{GamePhase, GameState, MatchMode};
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 
 const HIDEOUT_MAPS: &[&str] = &["dl_hideout"];
 
@@ -49,7 +49,8 @@ pub struct LogParser {
     /// connection drops the player into the hideout, and the log does not name the match again
     /// when they rejoin.
     open_match: Option<u64>,
-    ended: Option<EndedMatchInfo>,
+    /// One read can hold several: the first one after the app starts covers the game's whole session.
+    ended: VecDeque<EndedMatchInfo>,
     /// Why the connection to a match that still runs broke off.
     lost: Option<String>,
     reported_match_id: Option<u64>,
@@ -99,7 +100,7 @@ impl LogParser {
             party_unnamed_members: 0,
             match_peak_players: 0,
             open_match: None,
-            ended: None,
+            ended: VecDeque::new(),
             lost: None,
             reported_match_id: None,
             last_clock: None,
@@ -173,8 +174,9 @@ impl LogParser {
             if let Ok(match_id) = caps[1].parse::<u64>()
                 && self.reported_match_id != Some(match_id)
             {
+                self.reported_match_id = Some(match_id);
                 let same_match = state.match_id == Some(match_id);
-                self.ended = Some(EndedMatchInfo {
+                self.ended.push_back(EndedMatchInfo {
                     match_id,
                     hero_key: state.hero_key.clone().filter(|_| same_match),
                     match_mode: if same_match { state.match_mode } else { MatchMode::Unknown },
@@ -523,11 +525,9 @@ impl LogParser {
         self.local_account_id = account;
     }
 
-    /// The match whose lobby closed since the last call, with what the log said about it.
+    /// The next match whose lobby closed, oldest first, with what the log said about it.
     pub fn take_ended(&mut self) -> Option<EndedMatchInfo> {
-        let ended = self.ended.take()?;
-        self.reported_match_id = Some(ended.match_id);
-        Some(ended)
+        self.ended.pop_front()
     }
 
     /// Why the connection to the running match broke off, once per time.
@@ -706,6 +706,25 @@ mod tests {
         );
         assert_eq!(parser.take_ended().map(|e| e.match_id), Some(81_374_442));
         assert_eq!(parser.take_ended().map(|e| e.match_id), None);
+    }
+
+    #[test]
+    fn every_match_that_ended_in_one_read_is_reported() {
+        let mut parser = LogParser::new();
+        let mut state = GameState::new();
+        feed(
+            &mut parser,
+            &mut state,
+            &[
+                "12/15 18:05:40 Lobby 1 for Match 70 created",
+                "12/15 18:38:20 Lobby 1 for Match 70 destroyed",
+                "12/15 18:45:00 Lobby 2 for Match 71 created",
+                "12/15 19:20:00 Lobby 2 for Match 71 destroyed",
+                "12/15 19:20:00 Lobby 2 for Match 71 destroyed",
+            ],
+        );
+        let ended: Vec<_> = std::iter::from_fn(|| parser.take_ended()).map(|e| (e.match_id, e.end_clock.unwrap() - e.start_clock.unwrap())).collect();
+        assert_eq!(ended, [(70, 32 * 60 + 40), (71, 35 * 60)]);
     }
 
     #[test]

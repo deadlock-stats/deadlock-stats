@@ -266,8 +266,8 @@ pub async fn run(
                 entry.match_mode = format!("{:?}", state.match_mode);
                 entry.started_at = state.match_start_time.map(|t| t as u64).or(entry.started_at);
             }
-            if let Some(info) = follower.take_ended() {
-                let seen = last_in_match.take().filter(|seen| seen.match_id == info.match_id);
+            while let Some(info) = follower.take_ended() {
+                let seen = last_in_match.take_if(|seen| seen.match_id == info.match_id);
                 // Line times have no year or zone; anchor them on the file's last write.
                 let anchor = std::fs::metadata(path)
                     .ok()
