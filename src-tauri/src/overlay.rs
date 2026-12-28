@@ -156,7 +156,13 @@ impl AutoOverlay {
             .unwrap_or((100.0, 100.0));
         // Both windows share one browser, which takes one set of arguments: the main window's.
         let args = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone());
-        let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
+        let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()));
+        #[cfg(windows)]
+        let window = match owner::window(app) {
+            Some(owner) => window.owner_raw(owner),
+            None => window,
+        };
+        let window = window
             .additional_browser_args(args.as_deref().unwrap_or_default())
             .title("Deadlock Stats – Overlay")
             .inner_size(WIDTH, 520.0)
@@ -388,6 +394,37 @@ impl AutoOverlay {
 /// recorder there finds the window its own way.
 pub fn game_window() -> Option<(isize, u32)> {
     foreground::game_window()
+}
+
+/// Alt+Tab leaves out windows that belong to another one; `skip_taskbar` only covers the taskbar. The
+/// main window cannot be that other one: minimized, it would take the overlay along.
+#[cfg(windows)]
+mod owner {
+    use std::sync::{OnceLock, mpsc};
+    use tauri::AppHandle;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP};
+    use windows::core::w;
+
+    static WINDOW: OnceLock<isize> = OnceLock::new();
+
+    /// An empty window that is never shown and stays until the app ends.
+    pub fn window(app: &AppHandle) -> Option<HWND> {
+        if WINDOW.get().is_none() {
+            let (created, done) = mpsc::channel();
+            // Both windows have to be on the thread that handles their messages.
+            let asked = app.run_on_main_thread(move || {
+                // SAFETY: a system class and constant text; no data is passed along.
+                let window = unsafe { CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("STATIC"), w!(""), WS_POPUP, 0, 0, 0, 0, None, None, None, None) };
+                let _ = created.send(window.map(|w| w.0 as isize));
+            });
+            match asked.map(|()| done.recv()) {
+                Ok(Ok(Ok(window))) => _ = WINDOW.set(window),
+                other => crate::log_line(format_args!("[overlay] stays in Alt+Tab -> {other:?}")),
+            }
+        }
+        WINDOW.get().map(|&window| HWND(window as *mut _))
+    }
 }
 
 #[cfg(windows)]
