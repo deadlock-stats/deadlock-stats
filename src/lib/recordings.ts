@@ -152,6 +152,14 @@ export function dayLabel(unixMs: number, nowMs: number): string {
 
 export const MOMENT_KINDS = ["mark", "kill", "death", "objective", "fight"] as const;
 export type MomentKind = (typeof MOMENT_KINDS)[number];
+
+/** The set of hidden kinds after switching one on or off. */
+export function toggled(hidden: ReadonlySet<MomentKind>, kind: MomentKind): ReadonlySet<MomentKind> {
+  const next = new Set(hidden);
+  if (!next.delete(kind)) next.add(kind);
+  return next;
+}
+
 export type Moment = {
   kind: MomentKind;
   /** Seconds in the video. */

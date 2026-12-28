@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Hero } from "../lib/api";
 import { duration } from "../lib/format";
 import type { Snapshot } from "../lib/matchDetail";
-import type { Moment, MomentKind } from "../lib/recordings";
+import { toggled, type Moment, type MomentKind } from "../lib/recordings";
 import { fightEvents, killEvents, objectiveEvents, replayMoments, soulsCurves, statesAt, type KillEvent, type ObjectiveEvent, type ReplayPlayer } from "../lib/replay";
 import { shortSouls } from "../lib/souls";
-import { MomentLanes } from "./MomentStrip";
+import { MomentTracks } from "./MomentStrip";
 import { ReplayMap, useReplayMap, type MapPicture, type ReplayMatch } from "./ReplayMap";
 import { ErrorNote, HeroIcon, Icon, Skeleton } from "./ui";
 
@@ -17,12 +17,7 @@ const LEAD_IN_S = 8;
 const CLOCK_MS = 200;
 /** What just happened, newest first; the box cuts off what it has no room for. */
 const FEED_ROWS = 8;
-const KINDS: { kind: MomentKind; label: string }[] = [
-  { kind: "kill", label: "Kills" },
-  { kind: "death", label: "Deaths" },
-  { kind: "objective", label: "Objectives" },
-  { kind: "fight", label: "Fights" },
-];
+const KINDS: MomentKind[] = ["kill", "death", "objective", "fight"];
 
 type Player = ReplayPlayer & { stats?: Snapshot[] | null };
 type Props = {
@@ -179,10 +174,20 @@ function Replay({ map, match, players, heroById, homeTeam, teamTitle, nameOf, fo
         </div>
       </div>
       <div className="recording-controls">
-        <div className="moment-strip">
-          <MomentLanes moments={moments} end={end} heroById={heroById} onOpen={open} plain={slot == null} />
-          <input type="range" min={0} max={end} step={1} value={Math.floor(shown)} aria-label="Match time" aria-valuetext={duration(shown)} onChange={(e) => seek(Number(e.target.value))} />
-        </div>
+        <MomentTracks
+          kinds={KINDS}
+          moments={all}
+          hidden={hidden}
+          end={end}
+          now={shown}
+          step={1}
+          label="Match time"
+          heroById={heroById}
+          onOpen={open}
+          onSeek={seek}
+          onToggle={(kind) => setHidden((before) => toggled(before, kind))}
+          plain={slot == null}
+        />
         <div className="recording-bar">
           <button type="button" className="icon-btn" aria-label="Previous moment" title="Previous moment" disabled={!previous} onClick={() => previous && open(previous)}>
             <Icon name="previous" />
@@ -202,28 +207,6 @@ function Replay({ map, match, players, heroById, homeTeam, teamTitle, nameOf, fo
                 {s}×
               </button>
             ))}
-          </div>
-          <div className="recording-kinds recording-tools" role="group" aria-label="Shown moments">
-            {KINDS.map(({ kind, label }) => {
-              const n = all.filter((m) => m.kind === kind).length;
-              return (
-                <button
-                  key={kind}
-                  type="button"
-                  className="chip"
-                  aria-pressed={!hidden.has(kind)}
-                  disabled={n === 0}
-                  onClick={() => {
-                    const changed = new Set(hidden);
-                    if (!changed.delete(kind)) changed.add(kind);
-                    setHidden(changed);
-                  }}
-                >
-                  <i className={`moment-dot ${kind}`} />
-                  {label} <span className="num">{n}</span>
-                </button>
-              );
-            })}
           </div>
         </div>
       </div>

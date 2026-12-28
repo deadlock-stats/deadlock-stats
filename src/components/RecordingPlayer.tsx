@@ -5,10 +5,10 @@ import { ApiCallError, call, type Hero } from "../lib/api";
 import { duration, errorText } from "../lib/format";
 import { highlights } from "../lib/highlights";
 import { changeRecording, matchQuery, videoSrc } from "../lib/recordingData";
-import { gameTime, moments, type Moment, type MomentKind, type Recording } from "../lib/recordings";
+import { gameTime, moments, toggled, type Moment, type MomentKind, type Recording } from "../lib/recordings";
 import { killEvents, objectiveEvents, REGULAR_MODE } from "../lib/replay";
 import { HighlightRow } from "./Highlights";
-import { MomentLanes } from "./MomentStrip";
+import { MomentTracks } from "./MomentStrip";
 import { ReplayMap, useReplayMap } from "./ReplayMap";
 import { ErrorNote, Icon, Note } from "./ui";
 
@@ -21,12 +21,7 @@ const CLIP_AFTER_S = 5;
 /** A video that breaks again this soon after loading it anew cannot be played. */
 const GIVE_UP_WITHIN_MS = 5000;
 const NOT_THERE_YET = "Kills, deaths, map and objectives follow once the match is on deadlock-api.com.";
-const KINDS: { kind: MomentKind; label: string }[] = [
-  { kind: "mark", label: "Marks" },
-  { kind: "kill", label: "Kills" },
-  { kind: "death", label: "Deaths" },
-  { kind: "objective", label: "Objectives" },
-];
+const KINDS: MomentKind[] = ["mark", "kill", "death", "objective"];
 /** Kept for the next video of this session: the volume, the one to go back to after muting, and the map. */
 let lastVolume = 1;
 let lastAudible = 1;
@@ -67,6 +62,7 @@ export function RecordingPlayer({
   const [failed, setFailed] = useState(false);
   const [mapView, setMapView] = useState(lastMap);
   const [hidden, setHidden] = useState<ReadonlySet<MomentKind>>(new Set());
+  const [fitting, setFitting] = useState(false);
   const [clip, setClip] = useState<{ from: number; to: number } | null>(null);
   const [saved, setSaved] = useState<Recording | null>(null);
   const [busy, setBusy] = useState(false);
@@ -141,17 +137,20 @@ export function RecordingPlayer({
   // A little room, so pressing again while it plays leads on and not to the same moment.
   const next = shown.find((m) => m.at - LEAD_IN_S > now + 1);
   const previous = shown.filter((m) => m.at - LEAD_IN_S < now - 3).at(-1);
-  const change = async (update: Parameters<typeof changeRecording>[1]) => {
-    setError(null);
-    try {
-      await changeRecording(video.id, update);
-      onChanged();
-    } catch (e) {
-      setError(errorText(e));
-    }
-  };
+  const change = useCallback(
+    async (update: Parameters<typeof changeRecording>[1]) => {
+      setError(null);
+      try {
+        await changeRecording(video.id, update);
+        onChanged();
+      } catch (e) {
+        setError(errorText(e));
+      }
+    },
+    [video.id, onChanged],
+  );
   const mark = () => change({ markers: [...video.markers, { at: el.current?.currentTime ?? now, kind: "mark" }] });
-  const removeMark = (index: number) => change({ markers: video.markers.filter((_, i) => i !== index) });
+  const removeMark = useCallback((index: number) => void change({ markers: video.markers.filter((_, i) => i !== index) }), [video.markers, change]);
   const fullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else box.current?.requestFullscreen().catch(() => {});
@@ -262,7 +261,6 @@ export function RecordingPlayer({
       </Note>
     );
   }
-  const marks = shown.filter((m) => m.marker != null);
   const picker = matches.length > 0 && (
     <select
       className="select tiny"
@@ -320,11 +318,21 @@ export function RecordingPlayer({
           ))}
       </div>
       <div className="recording-controls">
-        <div className="moment-strip">
-          {range && <span className="moment-clip" style={{ left: `${(100 * range.from) / Math.max(1, end)}%`, width: `${(100 * (range.to - range.from)) / Math.max(1, end)}%` }} />}
-          <MomentLanes moments={shown} end={end} heroById={heroById} onOpen={open} />
-          <input type="range" min={0} max={end} step={0.1} value={now} aria-label="Position in the video" aria-valuetext={duration(now)} onChange={(e) => seek(Number(e.target.value))} />
-        </div>
+        <MomentTracks
+          kinds={KINDS}
+          moments={all}
+          hidden={hidden}
+          end={end}
+          now={now}
+          step={0.1}
+          label="Position in the video"
+          range={range}
+          heroById={heroById}
+          onOpen={open}
+          onSeek={seek}
+          onToggle={(kind) => setHidden((before) => toggled(before, kind))}
+          onRemoveMark={removeMark}
+        />
         <div className="recording-bar">
           <button type="button" className="icon-btn" aria-label="Previous moment" title="Previous moment" disabled={!previous} onClick={() => previous && open(previous)}>
             <Icon name="previous" />
@@ -350,6 +358,11 @@ export function RecordingPlayer({
             ))}
           </div>
           <span className="recording-tools">
+            {match && (
+              <button type="button" className="btn tiny" aria-pressed={fitting} onClick={() => setFitting(!fitting)}>
+                Moments off?
+              </button>
+            )}
             <button type="button" className="btn tiny" title="M" onClick={mark}>
               Mark
             </button>
@@ -380,6 +393,16 @@ export function RecordingPlayer({
             </button>
           </span>
         </div>
+        {match && fitting && (
+          <div className="recording-clip small">
+            {[-30, -5, -1, 1, 5, 30].map((by) => (
+              <button key={by} type="button" className="btn tiny num" title={`${Math.abs(by)} s ${by < 0 ? "earlier" : "later"} in the video`} onClick={() => change({ shiftS: (video.shiftS ?? 0) + by })}>
+                {by > 0 ? `+${by}` : `−${-by}`} s
+              </button>
+            ))}
+            {picker}
+          </div>
+        )}
         {clip && (
           <div className="recording-clip small">
             <button type="button" className="btn tiny" onClick={() => setClip({ from: now, to: Math.max(clip.to, Math.min(end, now + 1)) })}>
@@ -417,55 +440,6 @@ export function RecordingPlayer({
           </div>
         )}
         {error && <ErrorNote error={error} />}
-        <div className="recording-kinds" role="group" aria-label="Shown moments">
-          {KINDS.map(({ kind, label }) => {
-            const n = all.filter((m) => m.kind === kind).length;
-            return (
-              <button
-                key={kind}
-                type="button"
-                className="chip"
-                aria-pressed={!hidden.has(kind)}
-                disabled={n === 0}
-                onClick={() => {
-                  const next = new Set(hidden);
-                  if (!next.delete(kind)) next.add(kind);
-                  setHidden(next);
-                }}
-              >
-                <i className={`moment-dot ${kind}`} />
-                {label} <span className="num">{n}</span>
-              </button>
-            );
-          })}
-          {match && (
-            <details className="recording-fit">
-              <summary>Moments off?</summary>
-              <div className="recording-shift small">
-                {[-30, -5, -1, 1, 5, 30].map((by) => (
-                  <button key={by} type="button" className="btn tiny num" title={`${Math.abs(by)} s ${by < 0 ? "earlier" : "later"} in the video`} onClick={() => change({ shiftS: (video.shiftS ?? 0) + by })}>
-                    {by > 0 ? `+${by}` : `−${-by}`}
-                  </button>
-                ))}
-                {picker}
-              </div>
-            </details>
-          )}
-        </div>
-        {marks.length > 0 && (
-          <div className="recording-kinds" role="group" aria-label="Your marks">
-            {marks.map((m) => (
-              <span key={m.marker} className="mark-chip num">
-                <button type="button" onClick={() => open(m)}>
-                  {duration(m.at)}
-                </button>
-                <button type="button" aria-label={`Remove the mark at ${duration(m.at)}`} onClick={() => m.marker != null && removeMark(m.marker)}>
-                  <Icon name="close" size={11} />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
         {notThereYet ? <p className="small muted">{NOT_THERE_YET}</p> : meta.isLoadingError ? <ErrorNote error={meta.error} /> : null}
         {all.length === 0 && !meta.isFetching && !notThereYet && <p className="small muted">Nothing marked. Press M while watching.</p>}
         {video.matchId == null && picker}
