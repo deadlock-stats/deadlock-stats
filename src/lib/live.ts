@@ -54,12 +54,14 @@ function backendStore(command: string, event: string): BackendStore {
       s.value = value;
       for (const notify of s.listeners) notify();
     };
-    // An event that arrives first is newer than the answer to the initial read.
-    call(command).then((v) => !s.fromEvent && set(v), () => {});
-    void listen(event, (e) => {
+    // Listening comes first, so nothing is lost before the initial read. An event that arrives
+    // meanwhile is newer than its answer.
+    listen(event, (e) => {
       s.fromEvent = true;
       set(e.payload);
-    });
+    })
+      .then(() => call(command))
+      .then((v) => !s.fromEvent && set(v), () => {});
     backendStores.set(event, s);
     store = s;
   }
