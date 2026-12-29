@@ -185,6 +185,11 @@ impl LocalMatches {
         self.save(&matches);
     }
 
+    /// The API answered with this match's details. Returns false if that was known.
+    pub async fn has_arrived(&self, match_id: u64) -> bool {
+        self.mark(&[], &[match_id], now_s()).await
+    }
+
     async fn mark(&self, reported: &[u64], known: &[u64], now: u64) -> bool {
         let mut matches = self.matches.lock().await;
         let mut changed = false;

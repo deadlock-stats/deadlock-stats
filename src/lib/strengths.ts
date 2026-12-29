@@ -296,11 +296,14 @@ export type MatchGrade = { score: number; grade: Grade; average: number };
 /** The grade of a single match: `score` is how many of 100 matches at the rank were worse. */
 export function matchGrade(m: MatchReadings): MatchGrade | null {
   const average = overallPercentile(m);
-  if (average == null) return null;
+  return average == null ? null : { ...gradeFrom(average), average };
+}
+
+function gradeFrom(average: number): { score: number; grade: Grade } {
   // Single matches scatter as widely as players differ and as one player varies, together.
   const share = normalShare((average - 50) / Math.hypot(OVERALL.between, OVERALL.within));
   const score = Math.min(99, Math.max(1, Math.round(100 * share)));
-  return { score, grade: gradeOf(score), average };
+  return { score, grade: gradeOf(score) };
 }
 
 export type NumberSummary = Score & { value: number; usual: number };
@@ -481,10 +484,27 @@ export function liveReadings(curve: CurvePoint[], timeS: number, me: LivePlayer 
   };
 }
 
-export function liveGrade(curve: CurvePoint[], timeS: number, me: LivePlayer | undefined): LiveGrade | null {
+function liveAverage(curve: CurvePoint[], timeS: number, me: LivePlayer | undefined): number | null {
   const readings = liveReadings(curve, timeS, me);
-  if (!readings) return null;
-  const average = mean([readings.souls.score, readings.fights.score, readings.deaths.score]);
+  return readings && mean([readings.souls.score, readings.fights.score, readings.deaths.score]);
+}
+
+export function liveGrade(curve: CurvePoint[], timeS: number, me: LivePlayer | undefined): LiveGrade | null {
+  const average = liveAverage(curve, timeS, me);
+  if (average == null) return null;
   const score = Math.min(99, Math.max(1, Math.round(100 * normalShare((average - SPREAD.avg) / SPREAD.std))));
   return { score, grade: gradeOf(score) };
+}
+
+/**
+ * How much of a finished match's grade its last screen tells; the rest (aim, objectives, laning) counts
+ * as average. Measured on 2026-12-29 over 3,580 players in 300 matches: S or better came up 424 times,
+ * and 415 times in the final grades; with `liveGrade` it was 715 times.
+ */
+const KNOWN_AT_END = 0.6;
+
+/** The match grade to expect from the last screen, until the match's details are there. */
+export function endGrade(curve: CurvePoint[], endS: number, me: LivePlayer | undefined): LiveGrade | null {
+  const average = liveAverage(curve, endS, me);
+  return average == null ? null : gradeFrom(50 + KNOWN_AT_END * (average - 50));
 }

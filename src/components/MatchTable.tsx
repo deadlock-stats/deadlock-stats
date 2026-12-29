@@ -3,7 +3,7 @@ import { duration, timeAgo } from "../lib/format";
 import { ownEnd } from "../lib/matchEnd";
 import { endedEarly } from "../lib/matchLength";
 import { modeOfHistory, type MatchModeKind } from "../lib/profileStats";
-import { liveGrade, type MatchGrade } from "../lib/strengths";
+import { endGrade, type MatchGrade } from "../lib/strengths";
 import { useHeroCurve } from "../lib/strengthsData";
 import { GradeText } from "./PlayerGrade";
 import { HeroIcon } from "./ui";
@@ -86,11 +86,11 @@ export function PendingTag({ endedAt, title }: { endedAt: number; title?: string
   );
 }
 
-/** From the values at the end, against the same minute at the rank. */
+/** What the values at the end promise, against the same minute at the rank. */
 function EndGrade({ end, tier, rankName }: { end: MatchEnd; tier: number | null | undefined; rankName?: string }) {
   const own = ownEnd(end);
   const curve = useHeroCurve(own?.heroId ?? null, tier ?? null, tier !== undefined);
-  const grade = liveGrade(curve.data ?? [], end.clockS, own);
+  const grade = endGrade(curve.data ?? [], end.clockS, own);
   return grade ? <GradeText grade={grade.grade} title={`So far better than ${grade.score} of 100 in ${rankName}`} /> : <span className="muted">–</span>;
 }
 

@@ -3,7 +3,8 @@
 //! Everything comes from the build loader mod's lines: the last `board` before the match closed, the
 //! souls of both teams once a minute, the account ids from `players`, and "[DeadlockStats] result won"
 //! or "lost" from the game's end screen. The screen comes after the match counts as over, so the lines
-//! of the seconds after it still belong to it. Until then its panel can show the match before.
+//! of the seconds after it still belong to it. Until then its panel can show the match before. In those
+//! seconds the game's clock and souls run on, so of them only the kills, deaths and assists count.
 
 use crate::board::{LiveBoard, LivePlayer, Side};
 use crate::log::state::GameState;
@@ -58,6 +59,9 @@ fn parse_result(line: &str) -> Option<bool> {
     }
 }
 
+/// The mod writes a board every 5 seconds.
+const BOARD_EVERY: Duration = Duration::from_secs(5);
+
 /// How long after the last line of a match another one can still belong to it.
 const AFTER_END: Duration = Duration::from_secs(60);
 
@@ -78,6 +82,24 @@ impl Current {
         self.read_at.is_some_and(|at| now.saturating_duration_since(at) <= AFTER_END)
     }
 
+    /// The game reported the end: brings the clock from the last board to it.
+    fn finish(&mut self, now: Instant) {
+        if !self.finished && let (Some(end), Some(read_at)) = (&mut self.end, self.read_at) {
+            end.clock_s += now.saturating_duration_since(read_at).min(BOARD_EVERY).as_secs() as u32;
+        }
+        self.finished = true;
+    }
+
+    /// The top bar brings the last kills, deaths and assists only after the end.
+    fn on_late_board(&mut self, board: &LiveBoard) {
+        for p in self.end.iter_mut().flat_map(|end| &mut end.players) {
+            let Some(now) = board.players.iter().find(|b| (b.hero_id, b.side) == (p.values.hero_id, p.values.side)) else { continue };
+            p.values.kills = now.kills.or(p.values.kills);
+            p.values.deaths = now.deaths.or(p.values.deaths);
+            p.values.assists = now.assists.or(p.values.assists);
+        }
+    }
+
     fn on_board(&mut self, board: &LiveBoard, in_match: bool, now: Instant) {
         let clock_s = board.clock_s;
         if in_match {
@@ -90,6 +112,9 @@ impl Current {
             });
             if !same || !self.is_recent(now) {
                 return;
+            }
+            if self.finished {
+                return self.on_late_board(board);
             }
         }
         let before = self.end.take();
@@ -132,7 +157,9 @@ impl MatchEndTracker {
         if state.in_match() && match_id.is_some() && current.match_id != match_id {
             *current = Current { match_id, ..Current::default() };
         }
-        current.finished |= state.played_out && current.match_id == match_id;
+        if state.played_out && current.match_id == match_id {
+            current.finish(Instant::now());
+        }
     }
 
     /// Takes a line of the mod and its board, if it is one. Returns what a match recorded before
@@ -203,11 +230,27 @@ mod tests {
         let (id, end) = feed(&tracker, false, "[DeadlockStats] result won").expect("a change");
         assert_eq!((id, end.won), (7, Some(true)));
         assert_eq!(feed(&tracker, false, "[DeadlockStats] result won"), None, "nothing new");
-        let (_, end) = feed(&tracker, false, "[DeadlockStats] board 1805 m15:30:41k:5/2/7 e31:29:38k:2/5/3").expect("later values");
-        assert_eq!((end.won, end.players[0].values.souls), (Some(true), Some(41_000)));
+        let (_, end) = feed(&tracker, false, "[DeadlockStats] board 1805 m15:30:41k:6/2/9 e31:29:38k:2/6/3").expect("later values");
+        let own = &end.players[0].values;
+        assert_eq!((end.won, end.clock_s, own.souls), (Some(true), 1800, Some(40_000)), "clock and souls run on after the end");
+        assert_eq!((own.kills, own.assists), (Some(6), Some(9)), "the last kills come late");
         // The hideout: its clock starts again.
         assert_eq!(feed(&tracker, false, "[DeadlockStats] board 13 m64:0:600:4/8/12 e6:0:600:0/0/0"), None);
         assert_eq!(tracker.close(7).unwrap().players[0].values.hero_id, 15);
+    }
+
+    #[test]
+    fn the_clock_goes_on_from_the_last_board_to_the_end() {
+        let at = Instant::now();
+        let ended = |after_s| {
+            let end = Some(MatchEnd { clock_s: 1797, won: None, players: Vec::new(), souls: Vec::new() });
+            let mut current = Current { end, read_at: Some(at), ..Current::default() };
+            current.finish(at + Duration::from_secs(after_s));
+            current.finish(at + Duration::from_secs(after_s + 3));
+            current.end.unwrap().clock_s
+        };
+        assert_eq!(ended(4), 1801);
+        assert_eq!(ended(40), 1802, "no longer than until the next board");
     }
 
     #[test]

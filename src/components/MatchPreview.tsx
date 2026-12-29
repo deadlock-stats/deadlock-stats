@@ -4,7 +4,7 @@ import { badgeParts, rankNameOf, useRanks } from "../lib/assets";
 import { useSteamProfiles } from "../lib/live";
 import { endLead, endTeams, isBrawl, ownEnd, teamKills } from "../lib/matchEnd";
 import { shortSouls } from "../lib/souls";
-import { liveGrade, liveReadings, type LiveReading } from "../lib/strengths";
+import { endGrade, liveReadings, type LiveReading } from "../lib/strengths";
 import { useHeroCurve } from "../lib/strengthsData";
 import { GradeText } from "./PlayerGrade";
 import { SoulsLead } from "./SoulsLead";
@@ -83,7 +83,7 @@ function OwnMatch({ end, accountId, heroById }: { end: MatchEnd; accountId: numb
   const ranks = useRanks();
   const tier = badgeParts(rank.data?.badge)?.tier || null;
   const curve = useHeroCurve(own?.heroId ?? null, tier, !rank.isPending);
-  const grade = liveGrade(curve.data ?? [], end.clockS, own);
+  const grade = endGrade(curve.data ?? [], end.clockS, own);
   const readings = liveReadings(curve.data ?? [], end.clockS, own);
   if (!grade || !readings) return null;
   const against = `${heroById.get(own?.heroId ?? 0)?.name ?? "hero"} players in ${rankNameOf(ranks.data, tier)}`;

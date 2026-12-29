@@ -86,8 +86,12 @@ pub struct AppState {
 }
 
 #[tauri::command]
-async fn api_get(state: State<'_, AppState>, path: String) -> Result<tauri::ipc::Response, ApiError> {
+async fn api_get(app: AppHandle, state: State<'_, AppState>, path: String) -> Result<tauri::ipc::Response, ApiError> {
     let text = state.api.get_for_page(&path).await?;
+    // The match list then does not wait for the next report to show the match as processed.
+    if let Some(id) = matchcache::match_id_of(&path) && state.local_matches.has_arrived(id).await {
+        emit_local_matches(app, state.local_matches.clone());
+    }
     Ok(tauri::ipc::Response::new(text.to_string()))
 }
 
