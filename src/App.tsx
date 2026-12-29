@@ -11,7 +11,7 @@ import { usePreloadedBuilds } from "./lib/builds";
 import { useRecorderState } from "./lib/recordingData";
 import { phaseText, useFrequentHeroes, useGameState, useOwnAccountId, useSettingsQuery, useTauriEvent } from "./lib/live";
 import { defaultFilters, type Filters } from "./lib/filters";
-import { closeTo, goAhead, goBack, goTo, startTrail } from "./lib/trail";
+import { closeTo, goAhead, goBack, goOut, goTo, startTrail } from "./lib/trail";
 import { LivePage, type BuildPreset } from "./pages/Live";
 import type { HeroTab } from "./pages/Hero";
 import type { OpenMatch, ProfileSection } from "./pages/Profile";
@@ -79,6 +79,8 @@ const FIRST_VIEWS: Omit<Place, "page"> = { accountId: null, section: "overview",
 /** `button` of a mouse event for the two buttons at the side. */
 const MOUSE_BACK = 3;
 const MOUSE_FORWARD = 4;
+/** A worn button sends one press twice, faster than anyone presses it again. */
+const SAME_PRESS_MS = 100;
 
 /** Of how many of the player's heroes the build is loaded before a match. */
 const PRELOADED_HEROES = 3;
@@ -134,6 +136,14 @@ function MainWindow({ start }: { start: PageId }) {
     const at = scrolled();
     setTrail((t) => closeTo(t, { ...t.now.place, match: null, video: null }, at));
   };
+  /** Leaves the player or hero for the view they were opened from, whatever was looked at on them. */
+  const leave = () => {
+    const at = scrolled();
+    setTrail((t) => {
+      const { page, accountId, heroId } = t.now.place;
+      return goOut(t, (p) => p.page === page && p.accountId === accountId && p.heroId === heroId, at) ?? goTo(t, { ...FIRST_VIEWS, page }, at);
+    });
+  };
   const ownAccountId = useOwnAccountId();
   usePreloadedBuilds(useFrequentHeroes(ownAccountId, PRELOADED_HEROES), game != null && !inMatch);
   /** Tells two searches for the same item apart. */
@@ -171,6 +181,7 @@ function MainWindow({ start }: { start: PageId }) {
   useLayoutEffect(() => {
     mainRef.current?.scrollTo({ top: trail.now.scroll });
   }, [trail.now]);
+  const pressedAt = useRef(-SAME_PRESS_MS);
   useEffect(() => {
     const onMouse = (e: MouseEvent) => {
       if (e.button !== MOUSE_BACK && e.button !== MOUSE_FORWARD) return;
@@ -178,6 +189,8 @@ function MainWindow({ start }: { start: PageId }) {
       if (next === trail || document.querySelector("dialog[open]")) return;
       // The website's demo is a page in a browser, which would leave it.
       e.preventDefault();
+      if (e.timeStamp - pressedAt.current < SAME_PRESS_MS) return;
+      pressedAt.current = e.timeStamp;
       setTrail(next);
     };
     window.addEventListener("mouseup", onMouse);
@@ -267,6 +280,7 @@ function MainWindow({ start }: { start: PageId }) {
                 match={match}
                 onMatch={(open) => (open ? go({ match: open }) : close())}
                 onSelect={openProfile}
+                onBack={leave}
                 ownAccountId={ownAccountId}
               />
             )}
@@ -284,7 +298,7 @@ function MainWindow({ start }: { start: PageId }) {
                   onTab={(id) => go({ heroTab: id })}
                   match={match}
                   onMatch={(open) => (open ? go({ match: open }) : close())}
-                  onBack={() => go({ heroId: null })}
+                  onBack={leave}
                   onOpenProfile={openProfile}
                 />
               ) : (

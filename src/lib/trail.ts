@@ -27,6 +27,13 @@ export function goAhead<T>(trail: Trail<T>, scroll: number): Trail<T> {
   return now ? { back: [...trail.back, { place: trail.now.place, scroll }], now, ahead } : trail;
 }
 
+/** Back past every view for which `inside` holds, such as the tabs of one player. Null when nothing else came before. */
+export function goOut<T>(trail: Trail<T>, inside: (place: T) => boolean, scroll: number): Trail<T> | null {
+  let out = goBack(trail, scroll);
+  while (out.back.length && inside(out.now.place)) out = goBack(out, out.now.scroll);
+  return inside(out.now.place) ? null : out;
+}
+
 /** Closes what is open on top of `parent`: a step back where it was opened from there. */
 export function closeTo<T>(trail: Trail<T>, parent: T, scroll: number): Trail<T> {
   return same(trail.back[trail.back.length - 1]?.place, parent) ? goBack(trail, scroll) : goTo(trail, parent, scroll);
