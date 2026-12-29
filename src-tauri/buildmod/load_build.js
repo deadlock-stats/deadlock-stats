@@ -24,7 +24,8 @@
 // - The player's own souls from the top bar, logged as "[DeadlockStats] souls <clock> <text>" for
 //   the overlay's comparison with the player's rank (see watchSouls).
 // - Everyone's souls, level and K/D/A from the top bar, logged every five seconds as
-//   "[DeadlockStats] board ..." (see watchBoard).
+//   "[DeadlockStats] board ..." (see watchBoard). Kills between two looks at the scoreboard come
+//   from the kill feed, each logged as "[DeadlockStats] kill ..." with hero ids only (see watchFeed).
 // - How the match ended, from the end screen's panel, logged as "[DeadlockStats] result won" or
 //   "lost" (see watchResult).
 // - Both teams' players: account ids and heroes from the HUD, logged as
@@ -34,7 +35,7 @@
 "use strict";
 
 var TAG = "[DeadlockStats]";
-var VERSION = "31";
+var VERSION = "32";
 var AUTO = true;                      // buildmod.rs packs false here when automatic loading is off
 var RETRY_S = [2];                    // pause after the 1st, 2nd, ... failed automatic try; the last repeats
 var AUTO_TICK_S = 0.1;
@@ -213,6 +214,9 @@ function watchClock() {
         found = {};
         soulsEntry = null;
         boardEntries = [];
+        feedSeen = {};
+        sinceTab = {};
+        feedNames = null;
         readingSince = Date.now();
         shared("auto_match", 0);
         shared("auto_fails", 0);
@@ -778,7 +782,7 @@ function watchSouls() {
 
 // What the top bar holds for each player: "board <clock> m<hero>:<level>:<souls>:<k/d/a> u... e...", m
 // the player, u their team, e the enemies. Only what the game shows the player too: souls always, the
-// rest with Tab. The objective damage beside them never shows, so it stays out. The labels are looked up once; the
+// rest with Tab, and what the kill feed told since then. The objective damage beside them never shows, so it stays out. The labels are looked up once; the
 // game moves its entries around, so whose they are is read with every line. The own team is the last
 // list with a LocalPlayer entry, as in findSouls.
 var BOARD_EVERY_MS = 5000;
@@ -817,9 +821,91 @@ function watchBoard() {
     var line = boardEntries.map(function (e) {
         var t = e.labels.map(boardText);
         var whose = e.panel.BHasClass("LocalPlayer") ? "m" : e.team === mine ? "u" : "e";
-        return whose + (e.badge ? numProp(e.badge, "heroid") : 0) + ":" + t[0] + ":" + t[1] + ":" + t[2] + "/" + t[3] + "/" + t[4];
+        var hero = e.badge ? numProp(e.badge, "heroid") : 0;
+        var since = sinceTab[hero] || [0, 0, 0];
+        var kda = t.slice(2).map(function (n, i) { return /^\d+$/.test(n) ? Number(n) + since[i] : n; });
+        return whose + hero + ":" + t[0] + ":" + t[1] + ":" + kda.join("/");
     }).join(" ");
     msg("board " + lastClock + " " + line);
+}
+
+// ---------------------------------------------------------------- kills since the last Tab
+
+// The game brings the top bar's kills, deaths and assists up to date only while the scoreboard (Tab)
+// is open. Until the next look at it the kill feed tells who killed whom and who helped, so its
+// entries are counted on top.
+var FEED_EVERY_MS = 500;
+var FEED_GONE_MS = 3000;              // an entry missing for this long is a new one when it comes back
+var NO_HERO_DIED = ["bossDied", "midBoss", "SoulBagPickup", "SoulBagStolen", "IdolPickedUp", "IdolReturned", "KothCompleted", "isRejuvenatorPickup", "isRejuvenatorUsed"];
+var feed = null;
+var feedAt = 0;
+var feedSeen = {};                    // { "<killer>><victim>": when it was last there }
+var feedNames = null;                 // { player or hero name: hero id }, only when a picture has no id
+var feedNoted = false;
+var sinceTab = {};                    // { hero id: [kills, deaths, assists] }
+var tabValues = "";
+var tabAt = 0;
+
+function feedHero(entry, picture, label) {
+    var image = entry.FindChildTraverse(picture);
+    var hero = image ? numProp(image, "heroid") : 0;
+    var text = entry.FindChildTraverse(label);
+    text = text && text.FindChildrenWithClassTraverse("personaName")[0];
+    var name = hero || !text ? "" : nameKey(text.text);
+    if (!name) return hero;
+    if (!feedNames) {
+        var players = boardEntries.map(function (e) { return e.panel; });
+        feedNames = topBarHeroes(players);
+        boardEntries.forEach(function (e) { if (e.badge) feedNames["n:" + nameKey(heroOf(e.panel))] = numProp(e.badge, "heroid"); });
+    }
+    return feedNames["n:" + name] || 0;
+}
+
+// Counts only, for the app's log file: whether the feed's pictures name their heroes.
+function noteFeed(entry, killer, victim, helpers) {
+    if (feedNoted) return;
+    feedNoted = true;
+    var image = entry.FindChildTraverse("VictimImage");
+    var keys = [];
+    try { for (var k in image) if (/hero|src/i.test(k)) keys.push(k); } catch (e) { /* */ }
+    msg("probe feed picture=" + (image ? numProp(image, "heroid") : "none") + " killer=" + killer + " victim=" + victim +
+        " assists=" + helpers.join(",") + " keys=" + keys.join(","));
+}
+
+function watchFeed(now) {
+    if (lastClock === null || lastClock <= 0 || !boardEntries.length) return;
+    var values = boardEntries.map(function (e) {
+        return (e.badge && e.badge.IsValid() ? numProp(e.badge, "heroid") : 0) + ":" + e.labels.slice(2).map(boardText).join("/");
+    }).sort().join(" ");
+    if (values !== tabValues || wears(hudPanel("TopBar"), "gScoreboardOpen")) {
+        tabValues = values;
+        tabAt = now;
+        sinceTab = {};
+    }
+    if (!feed || !feed.IsValid()) {
+        feed = besideTopBar("DataFeed");
+        feed = feed && (feed.FindChildTraverse("EventFeed") || feed);
+    }
+    for (var i = 0; feed && i < feed.GetChildCount(); i++) {
+        var entry = feed.GetChild(i);
+        if (NO_HERO_DIED.some(function (c) { return entry.BHasClass(c); })) continue;
+        var victim = feedHero(entry, "VictimImage", "VictimContainer");
+        if (!victim) continue;
+        var alone = entry.BHasClass("noKiller") || entry.BHasClass("killedSelf");
+        var killer = alone ? 0 : feedHero(entry, "KillerImage", "KillerContainer");
+        var key = killer + ">" + victim;
+        var known = now - (feedSeen[key] || 0) < FEED_GONE_MS;
+        feedSeen[key] = now;
+        if (known) continue;
+        var helpers = entry.FindChildrenWithClassTraverse("assister").map(function (p) { return numProp(p, "heroid"); }).filter(Boolean);
+        noteFeed(entry, killer, victim, helpers);
+        msg("kill " + lastClock + " " + key + " " + helpers.join(","));
+        // The scoreboard has it already.
+        if (now - tabAt <= FEED_EVERY_MS) continue;
+        [[killer], [victim], helpers].forEach(function (heroes, what) {
+            heroes.filter(Boolean).forEach(function (hero) { (sinceTab[hero] = sinceTab[hero] || [0, 0, 0])[what]++; });
+        });
+    }
 }
 
 // ---------------------------------------------------------------- how it ended
@@ -834,11 +920,12 @@ var lastEnd = "";
 var resultAt = 0;
 var resultSentAt = 0;
 
-function findEnd() {
+// A panel of the HUD on the same level as the top bar or around it.
+function besideTopBar(id) {
     var p = hudPanel("TopBar");
     for (var up = 0; p && up < 4; up++) {
         p = p.GetParent();
-        for (var i = 0; p && i < p.GetChildCount(); i++) if (p.GetChild(i).id === "MatchEnd") return p.GetChild(i);
+        for (var i = 0; p && i < p.GetChildCount(); i++) if (p.GetChild(i).id === id) return p.GetChild(i);
     }
     return null;
 }
@@ -856,7 +943,7 @@ function teamOf(panel, before, after) {
 }
 
 function watchResult(now) {
-    if (!endPanel || !endPanel.IsValid()) endPanel = findEnd();
+    if (!endPanel || !endPanel.IsValid()) endPanel = besideTopBar("MatchEnd");
     if (!endPanel) return;
     var winner = teamOf(endPanel, "Team", "Victory");
     var own = teamOf(endPanel, "LocalPlayerTeam", "");
@@ -890,6 +977,10 @@ function tick() {
     } else if (now - boardAt >= BOARD_EVERY_MS) {
         boardAt = now;
         try { watchBoard(); } catch (e) { msg("reading the board failed: " + e); }
+    }
+    if (now - feedAt >= FEED_EVERY_MS) {
+        feedAt = now;
+        try { watchFeed(now); } catch (e) { msg("reading the kill feed failed: " + e); }
     }
     if (now - resultAt >= RESULT_EVERY_MS) {
         resultAt = now;
