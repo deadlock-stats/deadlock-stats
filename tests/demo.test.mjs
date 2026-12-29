@@ -17,8 +17,8 @@ test("the recording answers what a hero's page asks for, for every hero", () => 
   const time = "min_unix_timestamp=1766000000";
   for (const { id, name } of read("/v1/assets/heroes?only_active=true")) {
     for (const path of [
-      `/v1/analytics/item-stats?${time}&hero_id=${id}&max_bought_at_s=600&min_matches=30`,
-      `/v1/analytics/item-stats?${time}&hero_id=${id}&min_matches=50`,
+      `/v1/analytics/item-stats?${time}&hero_id=${id}&max_bought_at_s=600&min_matches=1`,
+      `/v1/analytics/item-stats?${time}&hero_id=${id}&min_bought_at_s=1500&min_matches=1`,
       `/v1/analytics/ability-order-tree?${time}&hero_id=${id}&min_matches=100`,
       `/v1/analytics/hero-build-stats?hero_ids=${id}&min_matches=50&${time}`,
       `/v1/builds?hero_id=${id}&only_latest=true&sort_by=weekly_favorites&limit=100&${time}`,

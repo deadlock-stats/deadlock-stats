@@ -6,7 +6,7 @@ import { buyTime, Delta, Empty, ErrorNote, HeroIcon, ItemIcon, PageHeader, Panel
 import type { Hero, Item, ItemStatsRow } from "../lib/api";
 import { shopItemIndex, useHeroById, useItems } from "../lib/assets";
 import { itemStats } from "../lib/builds";
-import { totalsBy } from "../lib/buildSelection";
+import { sumByItem, totalsBy } from "../lib/buildSelection";
 import { filterParams, useHeroStats, type Filters } from "../lib/filters";
 import { compact, count, percent, signedPoints, wilsonLower } from "../lib/format";
 import { loadingError } from "../lib/retry";
@@ -63,18 +63,20 @@ type ItemRow = {
 
 const tierRate = (t: { wins: number; matches: number } | undefined) => (t?.matches ? t.wins / t.matches : 0.5);
 
-/** Item win rates over all heroes. One request serves the whole table. */
+/** From this many purchases on an item is in the table. */
+const MIN_ITEM_MATCHES = 200;
+/** From this many purchases on a hero is in an item's detail. */
+const MIN_HERO_MATCHES = 20;
+
+/** Item win rates over all heroes, summed from the purchases per hero. */
 function useItemTable(filters: Filters) {
   const items = useItems();
   const heroStats = useHeroStats(filters);
-  const stats = useQuery({
-    queryKey: ["item-meta", filters],
-    queryFn: () => itemStats({ ...filterParams(filters), min_matches: 200 }),
-  });
+  const stats = useItemsByHero(filters);
 
   const rows = useMemo<ItemRow[]>(() => {
     const itemById = shopItemIndex(items.data);
-    const known = (stats.data ?? []).filter((r) => itemById.has(r.item_id) && r.matches > 0);
+    const known = sumByItem(stats.data ?? []).filter((r) => itemById.has(r.item_id) && r.matches >= MIN_ITEM_MATCHES);
     // Every player of every match once: the base for "bought in x% of games".
     const playerGames = (heroStats.data ?? []).reduce((sum, r) => sum + r.matches, 0);
     const tiers = totalsBy(known, (r) => itemById.get(r.item_id)?.item_tier ?? 0);
@@ -103,13 +105,13 @@ function useItemTable(filters: Filters) {
 }
 
 /**
- * Every item split by the hero that bought it. One answer serves every item's detail, so
- * clicking through the list costs no further requests.
+ * Every item split by the hero that bought it, down to a single purchase so the sums are right.
+ * One answer serves the table and every item's detail: the API reads 700 MB for it.
  */
 function useItemsByHero(filters: Filters) {
   return useQuery({
     queryKey: ["item-meta-heroes", filters],
-    queryFn: () => itemStats({ ...filterParams(filters), bucket: "hero", min_matches: 20 }),
+    queryFn: () => itemStats({ ...filterParams(filters), bucket: "hero", min_matches: 1 }),
   });
 }
 
@@ -117,8 +119,6 @@ function useItemsByHero(filters: Filters) {
 export function ItemsPage({ openItem, filters, onFilters }: { openItem: number | null; filters: Filters; onFilters: (filters: Filters) => void }) {
   const heroById = useHeroById();
   const { rows, isPending, error } = useItemTable(filters);
-  // Asked for together with the table, not once the first item shows: both can take seconds.
-  useItemsByHero(filters);
   const [slot, setSlot] = useState<Slot>("all");
   const [tier, setTier] = useState<number>(0);
   const [search, setSearch] = useState("");
@@ -281,7 +281,7 @@ function ItemDetail({ row, filters, heroById }: { row: ItemRow; filters: Filters
   const heroRows = useMemo<HeroRow[]>(() => {
     const heroMatches = new Map((heroStats.data ?? []).map((r) => [r.hero_id, r.matches]));
     return (byHero.data ?? [])
-      .filter((r: ItemStatsRow) => r.item_id === row.item.id && r.bucket != null && heroById.has(r.bucket) && r.matches > 0)
+      .filter((r: ItemStatsRow) => r.item_id === row.item.id && r.bucket != null && heroById.has(r.bucket) && r.matches >= MIN_HERO_MATCHES)
       .map((r) => ({
         hero: heroById.get(r.bucket as number) as Hero,
         wins: r.wins,

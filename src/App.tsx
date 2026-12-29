@@ -7,8 +7,9 @@ import { ProjectLinks } from "./components/ProjectLinks";
 import { NO_TEAMS, type Teams } from "./components/TeamPicker";
 import { TitleBar } from "./components/TitleBar";
 import { Icon, LogoMark, type IconName } from "./components/ui";
+import { usePreloadedBuilds } from "./lib/builds";
 import { useRecorderState } from "./lib/recordingData";
-import { phaseText, useGameState, useOwnAccountId, useSettingsQuery, useTauriEvent } from "./lib/live";
+import { phaseText, useFrequentHeroes, useGameState, useOwnAccountId, useSettingsQuery, useTauriEvent } from "./lib/live";
 import { defaultFilters, type Filters } from "./lib/filters";
 import { LivePage, type BuildPreset } from "./pages/Live";
 import type { ProfileSection } from "./pages/Profile";
@@ -54,6 +55,9 @@ const pages: { id: PageId; label: string; icon: IconName; load?: () => Promise<u
   { id: "settings", label: "Settings", icon: "settings", load: loadSettings },
 ];
 
+/** Of how many of the player's heroes the build is loaded before a match. */
+const PRELOADED_HEROES = 3;
+
 const isOverlay = getCurrentWindow().label === "overlay";
 
 export function App() {
@@ -93,6 +97,7 @@ function MainWindow({ start }: { start: PageId }) {
   const inMatch = game?.phase === "InMatch" || game?.phase === "MatchIntro";
   const [page, setPage] = useState<PageId>(start);
   const ownAccountId = useOwnAccountId();
+  usePreloadedBuilds(useFrequentHeroes(ownAccountId, PRELOADED_HEROES), game != null && !inMatch);
   /** The player on the profile page; null for the own profile. */
   const [profileAccount, setProfileAccount] = useState<number | null>(null);
   const [profileSection, setProfileSection] = useState<ProfileSection>("overview");

@@ -38,6 +38,8 @@ export type PhaseBuild = {
 const CORE_PICK_RATE = 0.12;
 /** Early items from this price on are bought by players who are ahead. */
 const AHEAD_MIN_COST = 1600;
+/** An item needs this many purchases in a phase to be rated there. */
+const PHASE_MIN_MATCHES = 30;
 /** A price tier needs this many purchases before its own average is trusted. */
 const TIER_MIN_MATCHES = 300;
 
@@ -52,6 +54,26 @@ export function totalsBy<R extends { wins: number; matches: number }>(rows: R[],
     totals.set(key, t);
   }
   return totals;
+}
+
+/** The purchases of each item over several groups of them (game phases, heroes), as one row per item. */
+export function sumByItem(rows: ItemStatsRow[]): ItemStatsRow[] {
+  const items = new Map<number, ItemStatsRow>();
+  for (const r of rows) {
+    const seen = items.get(r.item_id);
+    const matches = (seen?.matches ?? 0) + r.matches;
+    const average = (a: number | null | undefined, b: number | null | undefined) =>
+      a == null || b == null || matches === 0 ? null : (a * (matches - r.matches) + b * r.matches) / matches;
+    items.set(r.item_id, {
+      item_id: r.item_id,
+      wins: (seen?.wins ?? 0) + r.wins,
+      losses: (seen?.losses ?? 0) + r.losses,
+      matches,
+      avg_buy_time_s: average(seen ? seen.avg_buy_time_s : 0, r.avg_buy_time_s),
+      sold: (seen && seen.sold == null) || r.sold == null ? null : (seen?.sold ?? 0) + r.sold,
+    });
+  }
+  return [...items.values()];
 }
 
 function rate(rows: ItemStatsRow[], itemById: Map<number, Item>, heroMatches: number) {
@@ -97,7 +119,7 @@ const phaseBuilds = new WeakMap<ItemStatsRow[], { itemById: Map<number, Item>; h
 export function phaseBuild(phase: PhaseBuild["phase"], rows: ItemStatsRow[] | undefined, itemById: Map<number, Item>, heroMatches: number): PhaseBuild {
   const hit = rows && phaseBuilds.get(rows);
   if (hit && hit.itemById === itemById && hit.heroMatches === heroMatches) return hit.build;
-  const { rated, average } = rate(rows ?? [], itemById, heroMatches);
+  const { rated, average } = rate((rows ?? []).filter((r) => r.matches >= PHASE_MIN_MATCHES), itemById, heroMatches);
   const core = rated
     .filter((r) => r.pickRate >= CORE_PICK_RATE)
     .sort((a, b) => b.score - a.score)

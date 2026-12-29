@@ -24,10 +24,14 @@ export function filterParams(f: Filters) {
   };
 }
 
+export const heroStatsPath = (filters: Filters) => `/v1/analytics/hero-stats${query(filterParams(filters))}`;
+export const countersPath = (filters: Filters) => `/v1/analytics/hero-counter-stats${query({ ...filterParams(filters), min_matches: 100 })}`;
+export const synergiesPath = (filters: Filters) => `/v1/analytics/hero-synergy-stats${query({ ...filterParams(filters), min_matches: 100 })}`;
+
 export function useHeroStats(filters: Filters) {
   return useQuery({
     queryKey: ["hero-stats", filters],
-    queryFn: () => apiGet(`/v1/analytics/hero-stats${query(filterParams(filters))}`, z.array(heroStatsRowSchema)),
+    queryFn: () => apiGet(heroStatsPath(filters), z.array(heroStatsRowSchema)),
     refetchInterval: retryLater,
   });
 }
@@ -36,15 +40,13 @@ export function useHeroStats(filters: Filters) {
 export function useCounters(filters: Filters) {
   return useQuery({
     queryKey: ["hero-counters", filters],
-    queryFn: () =>
-      apiGet(`/v1/analytics/hero-counter-stats${query({ ...filterParams(filters), min_matches: 100 })}`, z.array(counterRowSchema)),
+    queryFn: () => apiGet(countersPath(filters), z.array(counterRowSchema)),
   });
 }
 
 export function useSynergies(filters: Filters) {
   return useQuery({
     queryKey: ["hero-synergies", filters],
-    queryFn: () =>
-      apiGet(`/v1/analytics/hero-synergy-stats${query({ ...filterParams(filters), min_matches: 100 })}`, z.array(synergyRowSchema)),
+    queryFn: () => apiGet(synergiesPath(filters), z.array(synergyRowSchema)),
   });
 }

@@ -87,8 +87,14 @@ pub struct AppState {
 
 #[tauri::command]
 async fn api_get(state: State<'_, AppState>, path: String) -> Result<tauri::ipc::Response, ApiError> {
-    let text = state.api.get_text(&path).await?;
+    let text = state.api.get_for_page(&path).await?;
     Ok(tauri::ipc::Response::new(text.to_string()))
+}
+
+#[tauri::command]
+async fn preload(state: State<'_, AppState>, paths: Vec<String>) -> Result<(), ()> {
+    state.api.preload(&paths).await;
+    Ok(())
 }
 
 #[tauri::command]
@@ -1062,6 +1068,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             api_get,
             kept_board,
+            preload,
             get_game_state,
             get_live_roster,
             get_mod_team,

@@ -17,9 +17,10 @@ const API_KEY_HEADER: &str = "X-API-KEY";
 /// A route that answers only with a key; the others ignore one they cannot read.
 const KEY_CHECK_PATH: &str = "/v1/patron/steam-accounts";
 /// Uncached requests at a time, in two lanes: statistics can take the server ten seconds and more,
-/// and the names and ranks of a match must not wait behind them.
-const PARALLEL_STATS: usize = 4;
-const PARALLEL_OTHER: usize = 3;
+/// and the names and ranks of a match must not wait behind them. The API runs at most 16 per user at
+/// once and counts what they read, so waiting in line here would save nothing.
+const PARALLEL_STATS: usize = 8;
+const PARALLEL_OTHER: usize = 6;
 const DEFAULT_BLOCK: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, Serialize)]
@@ -163,6 +164,33 @@ impl ApiClient {
             },
         );
         Some(body)
+    }
+
+    /// For a page: statistics kept from the days before come at once, and the new ones are loaded
+    /// behind them for the next time they are asked for.
+    pub async fn get_for_page(self: &Arc<Self>, path: &str) -> Result<Arc<str>, ApiError> {
+        if self.cached(path).await.is_none() && let Some(older) = self.older(path).await {
+            let (client, path) = (self.clone(), path.to_string());
+            tauri::async_runtime::spawn(async move { client.get_text(&path).await });
+            return Ok(older);
+        }
+        self.get_text(path).await
+    }
+
+    async fn older(&self, path: &str) -> Option<Arc<str>> {
+        let (dir, key) = (self.stat_dir.clone().filter(|_| crate::statcache::applies(path))?, path.to_string());
+        let body = tokio::task::spawn_blocking(move || crate::statcache::load_older(&dir, &key)).await.ok()??;
+        Some(body.into())
+    }
+
+    /// Loads what a page will need later, one request after the other so nobody waits behind it.
+    /// Stops at the first failure: the API is busy, and all this can wait.
+    pub async fn preload(&self, paths: &[String]) {
+        for path in paths {
+            if self.get_text(path).await.is_err() {
+                return;
+            }
+        }
     }
 
     /// The last list of the best for `path`, which may be days old.

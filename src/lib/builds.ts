@@ -1,10 +1,11 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { z } from "zod";
 import {
   abilityTreeNodeSchema,
   apiGet,
   buildSearchSchema,
+  call,
   heroBuildStatsSchema,
   itemValueSchema,
   itemStatsRowSchema,
@@ -14,13 +15,58 @@ import {
 } from "./api";
 import { heroAbilities, pickAbilityOrder } from "./abilityOrder";
 import { shopItemIndex, useHeroes, useItems } from "./assets";
-import { phaseBuild, PHASES, selectBuild, selectCounters, type PhaseBuild, type RecommendedBuild } from "./buildSelection";
-import { filterParams, sinceDays, useCounters, useHeroStats, useSynergies, type Filters } from "./filters";
+import { phaseBuild, PHASES, selectBuild, selectCounters, sumByItem, type PhaseBuild, type RecommendedBuild } from "./buildSelection";
+import { countersPath, defaultFilters, filterParams, heroStatsPath, sinceDays, synergiesPath, useCounters, useHeroStats, useSynergies, type Filters } from "./filters";
 import { wilsonLower } from "./format";
 import { loadingError, retryLater } from "./retry";
 
-export function itemStats(params: Record<string, string | number | undefined>) {
-  return apiGet(`/v1/analytics/item-stats${query(params)}`, z.array(itemStatsRowSchema));
+type Phase = (typeof PHASES)[number];
+type Params = Record<string, string | number | undefined>;
+const itemStatsPath = (params: Params) => `/v1/analytics/item-stats${query(params)}`;
+/** Down to a single purchase, so the phases add up to all there were (`sumByItem`). */
+const phasePath = (heroId: number, phase: Phase, filters: Filters) =>
+  itemStatsPath({ ...filterParams(filters), hero_id: heroId, min_bought_at_s: phase.min || undefined, max_bought_at_s: phase.max, min_matches: 1 });
+const valuesPath = (heroId: number, phase: Phase, filters: Filters) =>
+  `/v1/analytics/item-wpa-stats${query({ ...filterParams(filters), hero_ids: heroId, min_bought_at_s: phase.min || undefined, max_bought_at_s: phase.max })}`;
+const abilityTreePath = (heroId: number, filters: Filters) => `/v1/analytics/ability-order-tree${query({ ...filterParams(filters), hero_id: heroId, min_matches: 100 })}`;
+const imbuePath = (heroId: number, filters: Filters) => itemStatsPath({ ...filterParams(filters), hero_id: heroId, bucket: "imbued_ability", min_matches: 20 });
+
+/** The phases whose items have values. */
+const VALUED_PHASES = PHASES.slice(0, 2);
+
+export function itemStats(params: Params) {
+  return apiGet(itemStatsPath(params), z.array(itemStatsRowSchema));
+}
+
+/**
+ * Loads the builds of these heroes ahead of time, so a match does not wait for them. All but the
+ * counters: they depend on the enemy team.
+ */
+export function usePreloadedBuilds(heroIds: number[], enabled: boolean) {
+  const heroes = heroIds.join();
+  useEffect(() => {
+    if (!enabled || !heroes) return;
+    const ofHero = (id: number) => [
+      ...PHASES.map((phase) => phasePath(id, phase, defaultFilters)),
+      ...VALUED_PHASES.map((phase) => valuesPath(id, phase, defaultFilters)),
+      abilityTreePath(id, defaultFilters),
+      imbuePath(id, defaultFilters),
+    ];
+    const shared = [heroStatsPath(defaultFilters), countersPath(defaultFilters), synergiesPath(defaultFilters)];
+    void call("preload", { paths: [...shared, ...heroes.split(",").flatMap((id) => ofHero(Number(id)))] }).catch(() => {});
+  }, [heroes, enabled]);
+}
+
+/** What players buy on one hero, per game phase. */
+function usePhaseRows(heroId: number | null, filters: Filters) {
+  return useQueries({
+    queries: PHASES.map((phase) => ({
+      queryKey: ["item-phase", heroId, phase.id, filters],
+      enabled: heroId != null,
+      queryFn: () => apiGet(phasePath(heroId ?? 0, phase, filters), z.array(itemStatsRowSchema)),
+      refetchInterval: retryLater,
+    })),
+  });
 }
 
 /** Core and situational items per game phase for one hero. */
@@ -30,21 +76,7 @@ export function usePhaseBuild(heroId: number | null, filters: Filters) {
   const heroStats = useHeroStats(filters);
   const heroMatches = heroStats.data?.find((r) => r.hero_id === heroId)?.matches ?? 0;
 
-  const results = useQueries({
-    queries: PHASES.map((phase) => ({
-      queryKey: ["item-phase", heroId, phase.id, filters],
-      enabled: heroId != null,
-      queryFn: () =>
-        itemStats({
-          ...filterParams(filters),
-          hero_id: heroId ?? undefined,
-          min_bought_at_s: phase.min || undefined,
-          max_bought_at_s: phase.max,
-          min_matches: 30,
-        }),
-      refetchInterval: retryLater,
-    })),
-  });
+  const results = usePhaseRows(heroId, filters);
 
   const phases: PhaseBuild[] = useMemo(
     () => PHASES.map((phase, i) => phaseBuild(phase, results[i]?.data, itemById, heroMatches)),
@@ -68,22 +100,14 @@ const VALUES_WAIT_MS = 20_000;
  */
 function useItemValues(heroId: number | null, filters: Filters) {
   const results = useQueries({
-    queries: PHASES.slice(0, 2).map((phase) => ({
+    queries: VALUED_PHASES.map((phase) => ({
       queryKey: ["item-values", heroId, phase.id, filters],
       enabled: heroId != null,
       retry: false,
       retryOnMount: false,
       queryFn: () =>
         Promise.race([
-          apiGet(
-            `/v1/analytics/item-wpa-stats${query({
-              ...filterParams(filters),
-              hero_ids: heroId ?? undefined,
-              min_bought_at_s: phase.min || undefined,
-              max_bought_at_s: phase.max,
-            })}`,
-            z.array(itemValueSchema),
-          ),
+          apiGet(valuesPath(heroId ?? 0, phase, filters), z.array(itemValueSchema)),
           new Promise<never>((_, reject) => setTimeout(() => reject(new Error("The item values took too long.")), VALUES_WAIT_MS)),
         ]),
     })),
@@ -104,12 +128,8 @@ export function useCounterItems(heroId: number | null, enemyIds: number[], filte
   const heroMatches = heroStats.data?.find((r) => r.hero_id === heroId)?.matches ?? 0;
   const enemies = [...new Set(enemyIds)].sort((a, b) => a - b);
 
-  const baseline = useQuery({
-    queryKey: ["item-base", heroId, filters],
-    enabled: heroId != null,
-    queryFn: () => itemStats({ ...filterParams(filters), hero_id: heroId ?? undefined, min_matches: 50 }),
-    refetchInterval: retryLater,
-  });
+  // The phases together are every purchase on the hero: what each item usually wins.
+  const phases = usePhaseRows(heroId, filters);
   const perEnemy = useQueries({
     queries: enemies.map((enemy) => ({
       queryKey: ["item-vs", heroId, enemy, filters],
@@ -121,15 +141,16 @@ export function useCounterItems(heroId: number | null, enemyIds: number[], filte
   });
 
   const { counterItems, byEnemy } = useMemo(() => {
-    if (!baseline.data || enemies.length === 0) return { counterItems: [], byEnemy: [] };
-    return selectCounters(baseline.data, enemies.map((heroId, i) => ({ heroId, rows: perEnemy[i]?.data ?? [] })), itemById, heroMatches);
-  }, [baseline.data, perEnemy.map((r) => r.dataUpdatedAt).join(), itemById, heroMatches, enemies.join()]);
+    const bought = phases.flatMap((p) => (p.data ? [p.data] : []));
+    if (bought.length < PHASES.length || enemies.length === 0) return { counterItems: [], byEnemy: [] };
+    return selectCounters(sumByItem(bought.flat()), enemies.map((heroId, i) => ({ heroId, rows: perEnemy[i]?.data ?? [] })), itemById, heroMatches);
+  }, [phases.map((r) => r.dataUpdatedAt).join(), perEnemy.map((r) => r.dataUpdatedAt).join(), itemById, heroMatches, enemies.join()]);
 
   return {
     counterItems,
     byEnemy,
-    isPending: heroId != null && enemies.length > 0 && (baseline.isPending || perEnemy.some((r) => r.isPending)),
-    error: loadingError(baseline, ...perEnemy),
+    isPending: heroId != null && enemies.length > 0 && [...phases, ...perEnemy].some((r) => r.isPending),
+    error: loadingError(...phases, ...perEnemy),
   };
 }
 
@@ -401,11 +422,7 @@ export function useAbilityOrder(heroId: number | null, filters: Filters) {
   const tree = useQuery({
     queryKey: ["ability-tree", heroId, filters],
     enabled: heroId != null,
-    queryFn: () =>
-      apiGet(
-        `/v1/analytics/ability-order-tree${query({ ...filterParams(filters), hero_id: heroId ?? undefined, min_matches: 100 })}`,
-        z.array(abilityTreeNodeSchema),
-      ),
+    queryFn: () => apiGet(abilityTreePath(heroId ?? 0, filters), z.array(abilityTreeNodeSchema)),
   });
 
   const order = useMemo(() => {
@@ -429,7 +446,7 @@ export function useImbueTargets(heroId: number | null, filters: Filters) {
   const stats = useQuery({
     queryKey: ["item-imbue", heroId, filters],
     enabled: heroId != null,
-    queryFn: () => itemStats({ ...filterParams(filters), hero_id: heroId ?? undefined, bucket: "imbued_ability", min_matches: 20 }),
+    queryFn: () => apiGet(imbuePath(heroId ?? 0, filters), z.array(itemStatsRowSchema)),
   });
 
   const targets = useMemo(() => {

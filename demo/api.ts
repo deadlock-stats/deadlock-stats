@@ -27,7 +27,7 @@ async function recorded(path: string): Promise<unknown> {
 let ready: Promise<void> | null = null;
 function world(): Promise<void> {
   ready ??= (async () => {
-    const phase = (rest: string) => recorded(`/v1/analytics/item-stats?hero_id=1&${rest}&min_matches=30`) as Promise<{ item_id: number; matches: number }[]>;
+    const phase = (rest: string) => recorded(`/v1/analytics/item-stats?hero_id=1&${rest}&min_matches=1`) as Promise<{ item_id: number; matches: number }[]>;
     const [curve, early, mid, late] = await Promise.all([
       recorded("/v1/analytics/player-performance-curve?resolution=0&min_average_badge=61&max_average_badge=66") as Promise<Curve>,
       phase("max_bought_at_s=600"),

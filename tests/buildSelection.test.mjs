@@ -1,7 +1,7 @@
 // Run with: pnpm test:web
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hasItems, phaseBuild, PHASES, selectBuild, selectCounters } from "../src/lib/buildSelection.ts";
+import { hasItems, phaseBuild, PHASES, selectBuild, selectCounters, sumByItem } from "../src/lib/buildSelection.ts";
 
 const HERO_MATCHES = 10_000;
 const items = new Map(
@@ -43,6 +43,12 @@ test("a counter has to win more than the item does anyway", () => {
   assert.deepEqual(byEnemy.map((e) => ids(e.items)), [[8]]);
   const lucky = { heroId: 77, rows: [{ item_id: 8, matches: 40, wins: 40 }] };
   assert.deepEqual(selectCounters(base, [lucky], items, HERO_MATCHES).counterItems, [], "40 games are too few");
+});
+
+test("an item's purchases add up over the phases, its buy time by how many there were", () => {
+  const bought = (item_id, matches, wins, avg_buy_time_s, sold) => ({ item_id, matches, wins, losses: matches - wins, avg_buy_time_s, sold });
+  const rows = sumByItem([bought(1, 300, 150, 400, 30), bought(2, 50, 20, 500, null), bought(1, 100, 70, 800, 10), bought(2, 50, 30, 700, 5)]);
+  assert.deepEqual(rows, [bought(1, 400, 220, 500, 40), bought(2, 100, 50, 600, null)]);
 });
 
 test("an item gives way only to a clearly better one of the same price", () => {

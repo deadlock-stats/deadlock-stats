@@ -78,8 +78,7 @@ save("/v1/players/rank/distribution", await get(`/v1/players/rank/distribution?$
 save("/v1/analytics/hero-stats", pack(await get(`/v1/analytics/hero-stats?${since(14)}`), ["hero_id", "wins", "losses", "matches"]));
 save("/v1/analytics/hero-counter-stats?min_matches=100", pack(await get(`/v1/analytics/hero-counter-stats?${since(14)}&min_matches=100`), ["hero_id", "enemy_hero_id", "wins", "matches_played"]));
 save("/v1/analytics/hero-synergy-stats?min_matches=100", pack(await get(`/v1/analytics/hero-synergy-stats?${since(14)}&min_matches=100`), ["hero_id1", "hero_id2", "wins", "matches_played"]));
-save("/v1/analytics/item-stats?min_matches=200", items(await get(`/v1/analytics/item-stats?${since(14)}&min_matches=200`), [...ITEM, "players"]));
-save("/v1/analytics/item-stats?bucket=hero&min_matches=20", items(await get(`/v1/analytics/item-stats?${since(14)}&bucket=hero&min_matches=20`), ["bucket", "item_id", "wins", "losses", "matches"]));
+save("/v1/analytics/item-stats?bucket=hero&min_matches=1", items(await get(`/v1/analytics/item-stats?${since(14)}&bucket=hero&min_matches=1`), ["bucket", ...ITEM]));
 
 // What is usual at each rank; 0 stands for all ranks
 await each(Array.from({ length: 12 }, (_, tier) => tier), async (tier) => {
@@ -100,10 +99,9 @@ await each(Array.from({ length: 12 }, (_, tier) => tier), async (tier) => {
 await each(heroIds, async (hero) => {
   const stats = "/v1/analytics/item-stats";
   const ask = async (rest, columns) => save(`${stats}?hero_id=${hero}&${rest}`, items(await get(`${stats}?${since(14)}&hero_id=${hero}&${rest}`), columns));
-  await ask("max_bought_at_s=600&min_matches=30");
-  await ask("min_bought_at_s=600&max_bought_at_s=1500&min_matches=30");
-  await ask("min_bought_at_s=1500&min_matches=30");
-  await ask("min_matches=50");
+  await ask("max_bought_at_s=600&min_matches=1");
+  await ask("min_bought_at_s=600&max_bought_at_s=1500&min_matches=1");
+  await ask("min_bought_at_s=1500&min_matches=1");
   for (const rest of ["max_bought_at_s=600", "min_bought_at_s=600&max_bought_at_s=1500"]) {
     const path = `/v1/analytics/item-wpa-stats?hero_ids=${hero}&${rest}`;
     save(path, pack(await get(`${path}&${since(14)}`), ["item_id", "wpa", "wpa_low", "wpa_high"]));

@@ -1,4 +1,4 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { z } from "zod";
 import { ApiCallError, apiGet, deathMatchSchema, heroMetricsSchema, heroPerformancePointSchema, performancePointSchema, playerRankSchema, query, statMatchSchema, type MatchInfo, type StatMatch } from "./api";
@@ -17,9 +17,6 @@ const DAY_S = 24 * 60 * 60;
 const HOUR_MS = 60 * 60 * 1000;
 /** Twice the longest stretch the chart offers, so it always has the matches before it to compare. */
 const MATCHES = 100;
-/** The API stops a request after 20 seconds; many heroes at once come close to that. */
-const HEROES_PER_REQUEST = 8;
-
 const COLUMNS = [
   "hero_id",
   "team",
@@ -199,32 +196,32 @@ export function useRankSnapshots(tier: number | null, enabled = true) {
   return { data, error: loadingError(curve), isPending: curve.isPending };
 }
 
-/** What is usual at a rank on the given heroes. */
+type HeroMetrics = z.infer<typeof heroMetricsSchema>;
+/** Everything or nothing: a grade must not move while the rest loads. */
+const allHeroes = (answers: UseQueryResult<HeroMetrics[]>[]) => ({
+  data: answers.every((a) => a.data) ? new Map(answers.flatMap((a) => a.data ?? []).map((h) => [h.heroId, h.metrics])) : null,
+  error: loadingError(...answers),
+  isPending: answers.some((a) => a.isPending),
+});
+
+/**
+ * What is usual at a rank on the given heroes. One request per hero: together they are there sooner
+ * than one answer for all, and every profile and match at this rank uses them again.
+ */
 function useBenchmark(heroIds: number[], tier: number | null) {
   const ids = [...new Set(heroIds)].sort((a, b) => a - b);
   const curve = usePerformanceCurve(tier, ids.length > 0);
-  const heroes = useQuery({
-    queryKey: ["strengths-benchmark", tier, ids.join(",")],
-    enabled: ids.length > 0,
-    staleTime: HOUR_MS,
-    queryFn: async () => {
-      const groups: number[][] = [];
-      for (let i = 0; i < ids.length; i += HEROES_PER_REQUEST) groups.push(ids.slice(i, i + HEROES_PER_REQUEST));
-      const answers = await Promise.all(
-        groups.map((group) =>
-          apiGet(
-            `/v1/analytics/player-stats/metrics${query({
-              bucket: "hero",
-              hero_ids: group.join(","),
-              min_unix_timestamp: today() - (tier == null ? 7 : 14) * DAY_S,
-              ...tierBadges(tier),
-            })}`,
-            z.array(heroMetricsSchema),
-          ),
+  const heroes = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ["strengths-benchmark", tier, id],
+      staleTime: HOUR_MS,
+      queryFn: () =>
+        apiGet(
+          `/v1/analytics/player-stats/metrics${query({ bucket: "hero", hero_ids: id, min_unix_timestamp: today() - (tier == null ? 7 : 14) * DAY_S, ...tierBadges(tier) })}`,
+          z.array(heroMetricsSchema),
         ),
-      );
-      return new Map(answers.flat().map((h) => [h.heroId, h.metrics]));
-    },
+    })),
+    combine: allHeroes,
   });
   const data = useMemo<Benchmark | null>(() => {
     if (!heroes.data || !curve.data) return null;
@@ -236,7 +233,7 @@ function useBenchmark(heroIds: number[], tier: number | null) {
         : null,
     };
   }, [heroes.data, curve.data]);
-  return { data, error: loadingError(heroes, curve), isPending: heroes.isPending || curve.isPending };
+  return { data, error: heroes.error ?? loadingError(curve), isPending: heroes.isPending || curve.isPending };
 }
 
 /** `matches` belong to `readings`, one by one. */

@@ -131,6 +131,19 @@ export function useMatchHistory(accountId: number | null) {
   });
 }
 
+const FREQUENT_MATCHES = 50;
+
+/** The heroes a player has played most lately, most played first. */
+export function useFrequentHeroes(accountId: number | null, count: number): number[] {
+  const { data } = useMatchHistory(accountId);
+  return useMemo(() => {
+    const played = new Map<number, number>();
+    const latest = [...(data ?? [])].sort((a, b) => b.start_time - a.start_time).slice(0, FREQUENT_MATCHES);
+    for (const m of latest) played.set(m.hero_id, (played.get(m.hero_id) ?? 0) + 1);
+    return [...played].sort((a, b) => b[1] - a[1]).slice(0, count).map(([hero]) => hero);
+  }, [data, count]);
+}
+
 export const settingsViewKey = ["settings-view"];
 
 /**
