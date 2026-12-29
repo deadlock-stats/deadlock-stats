@@ -39,7 +39,7 @@ type PlayerView = RosterPlayer & {
 /** For seats and names that are still on their way. */
 const LOADING = "Loading \u2026";
 
-/** From here on the overlay's rows tell how everyone is doing instead of who they are. */
+/** From here on the overlay's rows show level, K/D/A and souls instead of rank and win rate. */
 const ROWS_LIVE_FROM_S = 180;
 
 const score = (p: LivePlayer) => (p.kills == null || p.deaths == null || p.assists == null ? null : `${p.kills}/${p.deaths}/${p.assists}`);
@@ -351,7 +351,7 @@ export function RosterView({ game, live, onOpenProfile, compact, enemiesFirst }:
         <div key={p.accountId} className={`player-compact live num${p.accountId === own ? " me" : ""}`} title={facts.filter(Boolean).join("\n")}>
           <HeroIcon hero={hero} size={22} />
           <span className="muted compact-level">{live.level}</span>
-          <span className="name">{hero?.name}</span>
+          <span className="name">{p.label}</span>
           <span className="muted">{score(live)}</span>
           <span className={`compact-souls${live === now.richest ? " richest" : ""}`}>{shortSouls(live.souls)}</span>
         </div>
