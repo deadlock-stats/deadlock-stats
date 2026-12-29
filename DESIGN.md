@@ -370,7 +370,7 @@ Buttons feel solid and quiet: medium height, bold labels and an icon on the left
 The primary button, at least 150px wide. When pressed, it confirms in place without moving. The copy icon becomes a check, the label becomes "Copied", and the fill turns Win Green with dark green ink for 3 seconds. On failure the icon becomes an alert and the label reads "Copy failed", with the reason beside it. In the overlay it is an icon button in the title bar.
 
 ### Use In Game
-Only without the in-game mod: one closed "How to use it in game" disclosure below the build.
+Only without the in-game mod: one closed "How to use it in game" disclosure below the build. The way to install the mod stands above, in a warning note with one primary button.
 
 ### Enemy Ledger (signature)
 The first card on Live during a match: "Enemies"; the order is explained in its tooltip. One ruled column per enemy, divided by vertical hairlines, sorted by the lower Wilson bound of their win rate on the hero they play (a player with no games on it counts as 45%). Each column, 10px padded on an 8px radius, reads top to bottom: the hero portrait (64px) beside the Figure win rate and "N games on hero", then the hero name in 21px display, the player name in Dust, the rank badge with its label, and tags. "Strong on hero" (red tag, at least 30 games and a lower bound of 50% or more) also turns the win rate Loss Red; "New on hero" (fewer than 10 games), "main" with the hero icon and "N× vs you" are plain tags. A column with a profile is a button that fills to Panel Raised on hover and shows an inset gold focus outline. The tab "Both teams" beside it shows the full rows of all players.

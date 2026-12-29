@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { call, type LaunchStatus, type SettingsView } from "../lib/api";
 import { PageTabs } from "../components/SubjectHead";
 import { ErrorNote, Note, Panel } from "../components/ui";
-import { AddonsWarning } from "../components/AddonsWarning";
+import { AddonsWarning } from "../components/ModNotes";
 import { FullscreenWarning } from "../components/FullscreenWarning";
 import { UninstallDialog } from "../components/UninstallDialog";
 import { RecordingSettingsPanels } from "../components/RecordingSettings";

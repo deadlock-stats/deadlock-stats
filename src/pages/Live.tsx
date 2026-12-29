@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { AddonsWarning } from "../components/AddonsWarning";
+import { AddonsWarning, MissingMod } from "../components/ModNotes";
 import { BuildCard } from "../components/BuildPanel";
 import { FullscreenWarning } from "../components/FullscreenWarning";
 import { LiveSoulsView, TeamSouls } from "../components/LiveSouls";
@@ -85,7 +85,7 @@ export function LivePage({ game, onOpenProfile, onOpenBuilds, onSettings }: Prop
         inMatch && <PageHeader title="Live" subtitle={phaseText[game.phase]} actions={overlayButton} />
       )}
 
-      {modInstalled && <AddonsWarning />}
+      {modInstalled ? <AddonsWarning /> : <MissingMod />}
 
       {settings?.gameFullscreen && settings.autoOverlay && <FullscreenWarning />}
 

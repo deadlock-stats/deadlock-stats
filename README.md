@@ -26,7 +26,7 @@ A free, open source companion app for Windows and Linux.
 
 - **Live match:** both teams with rank, win rate and KDA on their hero, the most dangerous enemies first.
 - **A build for this match:** items for lane, mid game and late game, counters against the enemy team, and the skill order.
-- **Straight into the game:** copy the build and paste it in the shop, or let the optional in-game mod load it for you.
+- **Straight into the game:** the in-game mod loads the build in the shop for you. Or copy it and paste it yourself.
 - **Overlay:** both teams, your build, everyone's souls, and how you are doing against your rank, on top of the game. It opens when a match starts and hides when you leave Deadlock.
 - **Performance:** a grade from S+ to D, what you are good at and what to work on, against players of your rank, on each hero and in each phase of a match.
 - **Player tags:** see at a glance who is on a losing streak, dies early, plays one hero only or queued as a duo or trio, in your match and on every profile.
@@ -63,7 +63,7 @@ The Windows setup is not code-signed, so SmartScreen may warn you the first time
 The setup is one page and one click. You can run it again from Settings.
 
 - **Live matches.** Deadlock only writes the log that Deadlock Stats reads when the launch option `-condebug` is set. The setup adds it; Steam closes briefly for that. By hand: Steam → Library → right-click Deadlock → Properties → Launch Options.
-- **In-game mod (optional).** Loads your build in the shop, reads both teams with souls and K/D/A from the game's HUD, and shows the result right after the match. Restart Deadlock once after installing it.
+- **In-game mod.** Brings most of the live part: it loads your build in the shop, reads both teams with souls and K/D/A from the game's HUD, and shows the result right after the match. Restart Deadlock once after installing it.
 - **Fast match details (optional).** Without it, details of a match often take hours. After a match, the app sends its match ID to deadlock-api.com. On Windows it also reads the match's download key from Deadlock's memory and sends that along. Never during a match.
 
 The game folder is found through Steam. If it isn't, the setup asks for it. The app starts with your computer and, on Windows, keeps running next to the clock when you close it; right-click the icon to quit. You can turn both off in Settings. Recording matches is there too, off at first. On Linux, recording needs [gpu-screen-recorder](https://git.dec05eba.com/gpu-screen-recorder/about/).

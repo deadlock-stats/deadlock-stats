@@ -255,8 +255,7 @@ export function PasteSteps() {
     <details className="why">
       <summary>How to use it in game</summary>
       <p>
-        Copy the build, then in the shop (B): <strong>Browse builds</strong> › <strong>Create new build</strong> › <strong>Paste</strong>. The
-        in-game mod in Settings › Game does it for you.
+        Copy the build, then in the shop (B): <strong>Browse builds</strong> › <strong>Create new build</strong> › <strong>Paste</strong>.
       </p>
     </details>
   );

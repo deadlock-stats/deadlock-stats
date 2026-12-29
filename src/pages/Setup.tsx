@@ -69,7 +69,7 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
   const { view, setView, error, setError } = useSettingsPanel();
   const { status, refresh, store } = useLaunchStatus();
   const [live, setLive] = useState(true);
-  const [mod, setMod] = useState(false);
+  const [mod, setMod] = useState(true);
   const [reports, setReports] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -134,8 +134,7 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
             disabled={busy || noFolder || !view}
             onChange={setMod}
             title="In-game mod"
-            hint="Builds in the shop, live values, the result right after the match."
-            aside="Optional"
+            hint="Builds in the shop, live values, the result right after the match. Adds one file to Deadlock's folder."
           />
           <Choice
             done={false}

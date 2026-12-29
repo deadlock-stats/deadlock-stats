@@ -23,13 +23,14 @@ Deadlock Stats shows public Deadlock statistics where they help a decision: the 
 
 - No Overwolf and no other overlay SDK.
 - It stays out of the game process during a match: no memory reading then, and no injection, hooking or input simulation ever. After a match it reads that match's download key from Deadlock's memory, so details arrive sooner; one switch in Settings turns it off (Windows only). It reads the game's `console.log` and Steam's library files and calls `api.deadlock-api.com`. Its only file in the game folder is the optional build loader mod, which the player installs and removes in Settings. When a game update switches mods off in `gameinfo.gi`, it says so and puts the one addons line back on the player's click.
-- The build is built for this enemy team, not a generic tier build, and it reaches the game through the game's own "paste build" button: pressed by the player, or by the optional build loader mod, which the player installs from Settings. The build code is written locally; nothing is published.
+- The build is built for this enemy team, not a generic tier build, and it reaches the game through the game's own "paste build" button: pressed by the in-game mod (the build loader), or by the player. The build code is written locally; nothing is published.
 - Match recording is optional and off by default. The picture comes from Windows, never from the game process, and recordings and clips are saved only on the user's computer, never uploaded.
 - No accounts, no login, no backend, no telemetry.
 
 ## Operating Context
 
 - The game is detected from `console.log` (requires the launch option `-condebug`): main menu, queue, match intro, in match, post match.
+- The in-game mod is part of the app, not an extra: preselected in the setup, and Live asks for it when it is missing. New live features may build on it. Without it, profiles, heroes, items and the leaderboard still work, because game updates sometimes switch mods off.
 - With the in-game mod the roster comes from the game's HUD while the match loads. Without it, it arrives from the live broadcast some time after the match starts; until then the Live page waits.
 - The overlay only sits above the game in borderless windowed mode.
 - In-game flow for builds: shop (B) → Browse builds → Create new build → paste → save. With the build loader: the shop's "Load Deadlock Stats build" button, or nothing at all, since it loads the build once per match on its own.
