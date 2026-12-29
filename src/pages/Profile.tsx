@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { Empty, ErrorNote, HeroIcon, Icon, Note, Panel, RankBadge, Skeleton, WinRate } from "../components/ui";
 import {
@@ -65,19 +65,24 @@ const TABS = [
   { id: "deaths", label: "Deaths" },
 ] as const;
 export type ProfileSection = (typeof TABS)[number]["id"];
+/** The match on screen instead of the page; `at` opens its replay at that second. */
+export type OpenMatch = { id: number; at?: number };
 
 type Props = {
   accountId: number | null;
   section: ProfileSection;
   onSection: (section: ProfileSection) => void;
+  match: OpenMatch | null;
+  onMatch: (match: OpenMatch | null) => void;
+  /** Another player always opens on their overview, whatever page the click came from. */
   onSelect: (id: number) => void;
   ownAccountId: number | null;
 };
 
-export function ProfilePage({ accountId, section, onSection, onSelect, ownAccountId }: Props) {
-  const shown = accountId ?? ownAccountId;
+export function ProfilePage({ accountId, ...props }: Props) {
+  const shown = accountId ?? props.ownAccountId;
   if (shown == null) return <Note>Start Deadlock once, so your account is known. Until then, search for a player at the top.</Note>;
-  return <PlayerProfile key={shown} section={section} onSection={onSection} accountId={shown} ownAccountId={ownAccountId} onSelect={onSelect} />;
+  return <PlayerProfile key={shown} accountId={shown} {...props} />;
 }
 
 /** Beside twelve heroes this many matches on one of them end at about the same height. Lower windows
@@ -111,6 +116,8 @@ function PlayerProfile({
   accountId,
   section,
   onSection,
+  match,
+  onMatch,
   ownAccountId,
   onSelect,
 }: Omit<Props, "accountId"> & { accountId: number }) {
@@ -120,16 +127,12 @@ function PlayerProfile({
   const heroById = useHeroById();
   const queryClient = useQueryClient();
   const localMatches = useLocalMatches();
-  /** The match on screen instead of the page; `at` opens its replay at that second. */
-  const [openMatch, setOpenMatch] = useState<{ id: number; at?: number } | null>(null);
-  const showMatch = (id: number) => setOpenMatch({ id });
+  const showMatch = (id: number) => onMatch({ id });
   /** Closes the match detail and puts focus back on the row that opened it. */
-  const closeMatch = useCallback(() => {
-    setOpenMatch((open) => {
-      if (open) window.requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-match="${open.id}"]`)?.focus());
-      return null;
-    });
-  }, []);
+  const closeMatch = () => {
+    onMatch(null);
+    window.requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-match="${match?.id}"]`)?.focus({ preventScroll: true }));
+  };
   const [refetchMsg, setRefetchMsg] = useState<string | null>(null);
   const [refetching, setRefetching] = useState(false);
   // The note stands in place of the tags for a moment.
@@ -138,7 +141,6 @@ function PlayerProfile({
     const timer = window.setTimeout(() => setRefetchMsg(null), 6000);
     return () => window.clearTimeout(timer);
   }, [refetchMsg]);
-  useEffect(() => setOpenMatch(null), [section]);
   /** Null: the short list. Else this many of all matches. */
   const [allMatches, setAllMatches] = useState<number | null>(null);
   // The hero picked on the heroes page; until then the one played most.
@@ -325,12 +327,6 @@ function PlayerProfile({
   const steam = profile.data?.[0];
   const pending = rows.filter((r) => r.source === "pending" && !r.end);
 
-  /** Another player always opens on their overview, whatever page the click came from. */
-  const openPlayer = (id: number) => {
-    onSection("overview");
-    onSelect(id);
-  };
-
   const refresh = async () => {
     setRefetching(true);
     setRefetchMsg(null);
@@ -353,8 +349,8 @@ function PlayerProfile({
     }
   };
 
-  if (openMatch != null)
-    return <MatchDetail key={openMatch.id} matchId={openMatch.id} replayAt={openMatch.at} heroById={heroById} highlight={accountId} onClose={closeMatch} onSelect={openPlayer} />;
+  if (match != null)
+    return <MatchDetail key={match.id} matchId={match.id} replayAt={match.at} heroById={heroById} highlight={accountId} onClose={closeMatch} onSelect={onSelect} />;
 
   const rankName = rankNameOf(ranks.data, ownTier);
   const badge = rank.data?.badge;
@@ -363,7 +359,7 @@ function PlayerProfile({
     <div className="stack">
       <SubjectHead
         picture={steam?.avatarmedium ? <img className="subject-avatar" src={steam.avatarmedium} alt="" /> : <span className="subject-avatar" />}
-        back={!isOwn && ownAccountId != null ? { label: "My profile", onClick: () => openPlayer(ownAccountId) } : undefined}
+        back={!isOwn && ownAccountId != null ? { label: "My profile", onClick: () => onSelect(ownAccountId) } : undefined}
         name={
           <>
             <h1 className="ellipsis" title={steam?.personaname ?? undefined}>{steam?.personaname ?? `Account ${accountId}`}</h1>
@@ -495,7 +491,7 @@ function PlayerProfile({
                   {topMates.map((m) => {
                     const p = mateName.get(m.mate_id);
                     return (
-                      <button key={m.mate_id} type="button" className="mate-row" title="Open the profile" onClick={() => openPlayer(m.mate_id)}>
+                      <button key={m.mate_id} type="button" className="mate-row" title="Open the profile" onClick={() => onSelect(m.mate_id)}>
                         {p?.avatar ? <img className="mate-avatar" src={p.avatar} alt="" /> : <span className="mate-avatar" />}
                         <span className="ellipsis">{p?.personaname ?? `Account ${m.mate_id}`}</span>
                         <span className="muted num" title="Matches together">{count(m.matches_played)}×</span>
@@ -544,7 +540,7 @@ function PlayerProfile({
           onTier={setPickedTier}
           ranks={ranks.data}
           heroById={heroById}
-          onOpen={(id, at) => setOpenMatch({ id, at })}
+          onOpen={(id, at) => onMatch({ id, at })}
         />
       )}
 

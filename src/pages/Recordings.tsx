@@ -18,7 +18,12 @@ const TABS = [
   { id: "added", label: "Added" },
 ] as const;
 
-export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: number | null; onSettings: () => void }) {
+/** The video on screen instead of the list, and where it begins to play; without `at` at its start. */
+export type OpenVideo = { id: string; at?: number };
+
+type Props = { ownAccountId: number | null; open: OpenVideo | null; onOpen: (video: OpenVideo | null) => void; onSettings: () => void };
+
+export function RecordingsPage({ ownAccountId, open, onOpen, onSettings }: Props) {
   const { list, refresh } = useRecordings();
   const recorder = useRecorderState();
   const settings = useSettingsView();
@@ -26,16 +31,13 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
   const heroById = useHeroById();
   const history = useMatchHistory(ownAccountId);
   const matchById = useMemo(() => new Map((history.data ?? []).map((m) => [m.match_id, m])), [history.data]);
-  const [openId, setOpenId] = useState<string | null>(null);
-  /** Where the open video begins to play; null leaves it at its start. */
-  const [startAt, setStartAt] = useState<number | null>(null);
   const [kind, setKind] = useState<Recording["kind"]>("recording");
   /** The video whose deletion waits for a yes. */
   const [deleting, setDeleting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const all = list.data ?? [];
-  const video = all.find((v) => v.id === openId) ?? null;
+  const video = all.find((v) => v.id === open?.id) ?? null;
   // Not during a match: the game needs the decoder and the disk more.
   const busy = recorder?.phase === "recording";
   const suggestions = useSuggestions(all, ownAccountId, (id) => matchById.has(id), kind === "clip" && !video);
@@ -59,13 +61,13 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
       if (!added) return;
       const found = added.matchId == null ? matchOf(added, history.data ?? []) : null;
       if (found) await changeRecording(added.id, { matchId: found.match_id });
-      setOpenId(added.id);
+      onOpen({ id: added.id });
     });
   const remove = (v: Recording) =>
     attempt(async () => {
       await call("delete_recording", { id: v.id });
       setDeleting(null);
-      setOpenId(null);
+      onOpen(null);
     });
 
   const question = (v: Recording) => (v.kind === "added" ? "Take it off the list? The file stays." : `Delete ${fileSize(v.sizeBytes)} for good?`);
@@ -87,10 +89,9 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
       </div>
     </Note>
   );
-  const open = (id: string | null, at: number | null = null) => {
+  const show = (next: OpenVideo | null) => {
     setDeleting(null);
-    setStartAt(at);
-    setOpenId(id);
+    onOpen(next);
   };
 
   /** The matches closest in time, newest first, with the one already picked. */
@@ -142,7 +143,7 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
               <button type="button" className="icon-btn" aria-label={video.kind === "added" ? "Remove from the list" : "Delete"} title={video.kind === "added" ? "Remove from the list" : "Delete"} onClick={() => setDeleting(video.id)}>
                 <Icon name={video.kind === "added" ? "close" : "trash"} />
               </button>
-              <button type="button" className="btn" onClick={() => open(null)}>
+              <button type="button" className="btn" onClick={() => show(null)}>
                 <Icon name="back" size={14} />
                 All videos
               </button>
@@ -151,7 +152,7 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
         />
         {error && <ErrorNote error={error} />}
         {deleting === video.id && confirm(video)}
-        <RecordingPlayer key={video.id} video={video} accountId={ownAccountId} heroById={heroById} matches={choices(video)} clips={all} startAt={startAt} onChanged={() => void refresh()} onOpen={(id) => open(id)} />
+        <RecordingPlayer key={video.id} video={video} accountId={ownAccountId} heroById={heroById} matches={choices(video)} clips={all} startAt={open?.at ?? null} onChanged={() => void refresh()} onOpen={(id) => show({ id })} />
       </>
     );
   }
@@ -204,7 +205,7 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
                 suggestion={s}
                 hero={heroOf(s.video)}
                 paused={busy}
-                onOpen={() => open(s.video.id, s.highlight.from)}
+                onOpen={() => show({ id: s.video.id, at: s.highlight.from })}
                 onSave={() => attempt(() => call("cut_clip", { id: s.video.id, from: s.highlight.from, to: s.highlight.to }))}
                 onHide={() => attempt(() => changeRecording(s.video.id, { hidden: [...s.video.hidden, (s.highlight.from + s.highlight.to) / 2] }))}
               />
@@ -248,7 +249,7 @@ export function RecordingsPage({ ownAccountId, onSettings }: { ownAccountId: num
                       </>
                     )
                   }
-                  onOpen={() => open(v.id)}
+                  onOpen={() => show({ id: v.id })}
                   onKeep={() => attempt(() => changeRecording(v.id, { keep: !v.keep }))}
                   onDelete={() => setDeleting(v.id)}
                 />

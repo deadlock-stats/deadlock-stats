@@ -18,6 +18,7 @@ import { useHeroRows } from "../lib/heroRows";
 import { useMatchHistory, usePlayerHeroStats } from "../lib/live";
 import { MODES } from "../lib/profileStats";
 import { loadingError } from "../lib/retry";
+import type { OpenMatch } from "./Profile";
 
 const TABS = [
   { id: "build", label: "Build" },
@@ -27,7 +28,7 @@ const TABS = [
   { id: "matchups", label: "Matchups" },
   { id: "you", label: "You" },
 ] as const;
-type HeroTab = (typeof TABS)[number]["id"];
+export type HeroTab = (typeof TABS)[number]["id"];
 
 /** The player's last matches on the hero. */
 const OWN_MATCHES = 8;
@@ -41,16 +42,18 @@ type Props = {
   filters: Filters;
   onFilters: (filters: Filters) => void;
   ownAccountId: number | null;
+  tab: HeroTab;
+  onTab: (tab: HeroTab) => void;
+  match: OpenMatch | null;
+  onMatch: (match: OpenMatch | null) => void;
   onBack: () => void;
   onOpenProfile: (accountId: number) => void;
 };
 
 /** Everything about one hero, below a head that stays the same on every tab. */
-export function HeroPage({ heroId, teams, onTeams, filters, onFilters, ownAccountId, onBack, onOpenProfile }: Props) {
+export function HeroPage({ heroId, teams, onTeams, filters, onFilters, ownAccountId, tab, onTab, match, onMatch, onBack, onOpenProfile }: Props) {
   const heroById = useHeroById();
   const hero = heroById.get(heroId);
-  const [tab, setTab] = useState<HeroTab>("build");
-  const [openMatch, setOpenMatch] = useState<number | null>(null);
   const { rows, isPending } = useHeroRows(filters);
   const row = rows.find((r) => r.hero.id === heroId);
   const ownStats = usePlayerHeroStats(ownAccountId != null ? [ownAccountId] : [], MODES[0]?.params);
@@ -59,8 +62,8 @@ export function HeroPage({ heroId, teams, onTeams, filters, onFilters, ownAccoun
   const enemyIds = useMemo(() => teams.enemyIds.filter((id) => id !== heroId), [teams.enemyIds, heroId]);
   const allyIds = useMemo(() => teams.allyIds.filter((id) => id !== heroId), [teams.allyIds, heroId]);
 
-  if (openMatch != null && ownAccountId != null)
-    return <MatchDetail key={openMatch} matchId={openMatch} heroById={heroById} highlight={ownAccountId} onClose={() => setOpenMatch(null)} onSelect={onOpenProfile} />;
+  if (match != null && ownAccountId != null)
+    return <MatchDetail key={match.id} matchId={match.id} heroById={heroById} highlight={ownAccountId} onClose={() => onMatch(null)} onSelect={onOpenProfile} />;
 
   const wait = isPending ? "…" : "–";
   const filterable = tab !== "players" && tab !== "you";
@@ -90,7 +93,7 @@ export function HeroPage({ heroId, teams, onTeams, filters, onFilters, ownAccoun
           <PageTabs
             tabs={TABS.filter((t) => t.id !== "you" || ownAccountId != null)}
             value={tab}
-            onChange={setTab}
+            onChange={onTab}
             label="Hero"
             aside={filterable && <FilterMenu filters={filters} onChange={onFilters} />}
           />
@@ -106,7 +109,7 @@ export function HeroPage({ heroId, teams, onTeams, filters, onFilters, ownAccoun
       {tab === "players" && hero && <PlayerBuildsTab hero={hero} enemyIds={enemyIds} filters={filters} />}
       {tab === "matchups" && <MatchupsTab heroId={heroId} filters={filters} heroById={heroById} />}
       {tab === "you" && ownAccountId != null && (
-        <OwnTab heroId={heroId} accountId={ownAccountId} stats={own} pending={ownStats.isPending} error={loadingError(ownStats)} heroById={heroById} onOpen={setOpenMatch} />
+        <OwnTab heroId={heroId} accountId={ownAccountId} stats={own} pending={ownStats.isPending} error={loadingError(ownStats)} heroById={heroById} onOpen={(id) => onMatch({ id })} />
       )}
     </>
   );

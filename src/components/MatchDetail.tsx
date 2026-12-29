@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiCallError, call, type Hero, type Item, type RecommendedBuildRecord } from "../lib/api";
 import { useLocalMatches, useOwnAccountId, useSteamProfiles } from "../lib/live";
 import { rankNameOf, shopItemIndex, useItems, useRanks } from "../lib/assets";
@@ -100,12 +100,6 @@ export function MatchDetail({
       .map((i) => i.item_id)
       .sort((a, b) => (itemById.get(b)?.cost ?? 0) - (itemById.get(a)?.cost ?? 0));
 
-  // The detail takes the place of the page it was opened from: start at its top, and let Escape close it.
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const smooth = window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
-    root.current?.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
-  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -119,7 +113,7 @@ export function MatchDetail({
   const teams = [homeTeam, 1 - homeTeam];
 
   return (
-    <div ref={root} className="match-detail">
+    <div className="match-detail">
       <header className="match-head">
         <h1 title={`Match ${matchId}`}>Match</h1>
         {info && (

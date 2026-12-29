@@ -1,6 +1,6 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { AutoLoadBuild } from "./components/AutoLoadBuild";
 import { Finder } from "./components/Finder";
 import { ProjectLinks } from "./components/ProjectLinks";
@@ -11,8 +11,11 @@ import { usePreloadedBuilds } from "./lib/builds";
 import { useRecorderState } from "./lib/recordingData";
 import { phaseText, useFrequentHeroes, useGameState, useOwnAccountId, useSettingsQuery, useTauriEvent } from "./lib/live";
 import { defaultFilters, type Filters } from "./lib/filters";
+import { closeTo, goAhead, goBack, goTo, startTrail } from "./lib/trail";
 import { LivePage, type BuildPreset } from "./pages/Live";
-import type { ProfileSection } from "./pages/Profile";
+import type { HeroTab } from "./pages/Hero";
+import type { OpenMatch, ProfileSection } from "./pages/Profile";
+import type { OpenVideo } from "./pages/Recordings";
 import type { SettingsSection } from "./pages/Settings";
 import { OverlayPage } from "./pages/Overlay";
 import { installUpdate, useUpdateChecks, useUpdateState } from "./lib/updater";
@@ -55,6 +58,28 @@ const pages: { id: PageId; label: string; icon: IconName; load?: () => Promise<u
   { id: "settings", label: "Settings", icon: "settings", load: loadSettings },
 ];
 
+/** What the main window shows: a step for the mouse's back and forward buttons. */
+type Place = {
+  page: PageId;
+  /** The player on the profile page; null for the own profile. */
+  accountId: number | null;
+  section: ProfileSection;
+  /** The hero whose page is open; null for the list. */
+  heroId: number | null;
+  heroTab: HeroTab;
+  /** The item the search field led to. */
+  itemId: number | null;
+  settings: SettingsSection;
+  /** Open on top of the page. */
+  match: OpenMatch | null;
+  video: OpenVideo | null;
+};
+const FIRST_VIEWS: Omit<Place, "page"> = { accountId: null, section: "overview", heroId: null, heroTab: "build", itemId: null, settings: "general", match: null, video: null };
+
+/** `button` of a mouse event for the two buttons at the side. */
+const MOUSE_BACK = 3;
+const MOUSE_FORWARD = 4;
+
 /** Of how many of the player's heroes the build is loaded before a match. */
 const PRELOADED_HEROES = 3;
 
@@ -95,23 +120,29 @@ function MainWindow({ start }: { start: PageId }) {
   const game = useGameState();
   const recorder = useRecorderState();
   const inMatch = game?.phase === "InMatch" || game?.phase === "MatchIntro";
-  const [page, setPage] = useState<PageId>(start);
+  const mainRef = useRef<HTMLElement>(null);
+  const [trail, setTrail] = useState(() => startTrail<Place>({ ...FIRST_VIEWS, page: start }));
+  const { page, accountId, section, heroId, heroTab, itemId, settings, match, video } = trail.now.place;
+  const scrolled = () => mainRef.current?.scrollTop ?? 0;
+  /** On to another view. Naming the page opens it on its first view, but for what else is named. */
+  const go = (change: Partial<Place>) => {
+    const at = scrolled();
+    setTrail((t) => goTo(t, { ...t.now.place, ...(change.page ? FIRST_VIEWS : { match: null, video: null }), ...change }, at));
+  };
+  /** Closes the match or video on top of the page. */
+  const close = () => {
+    const at = scrolled();
+    setTrail((t) => closeTo(t, { ...t.now.place, match: null, video: null }, at));
+  };
   const ownAccountId = useOwnAccountId();
   usePreloadedBuilds(useFrequentHeroes(ownAccountId, PRELOADED_HEROES), game != null && !inMatch);
-  /** The player on the profile page; null for the own profile. */
-  const [profileAccount, setProfileAccount] = useState<number | null>(null);
-  const [profileSection, setProfileSection] = useState<ProfileSection>("overview");
-  /** The hero whose page is open; null for the list. */
-  const [heroId, setHeroId] = useState<number | null>(null);
-  /** The item the search field led to; the count tells two searches for the same item apart. */
-  const [itemJump, setItemJump] = useState<{ id: number | null; n: number }>({ id: null, n: 0 });
-  const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
+  /** Tells two searches for the same item apart. */
+  const [itemSearches, setItemSearches] = useState(0);
   /** Counts clicks in the sidebar: a page opens anew, without the match or video open on it. */
   const [visit, setVisit] = useState(0);
   // Picked once, they count on the hero list, on every hero's page and for the items.
   const [teams, setTeams] = useState<Teams>(NO_TEAMS);
   const [filters, setFilters] = useState<Filters>(defaultFilters);
-  const mainRef = useRef<HTMLElement>(null);
   const [teamOpen, setTeamOpen] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
 
@@ -121,42 +152,37 @@ function MainWindow({ start }: { start: PageId }) {
   useUpdateChecks();
   const update = useUpdateState();
 
-  const openProfile = (accountId: number) => {
-    setProfileAccount(accountId === ownAccountId ? null : accountId);
-    setProfileSection("overview");
-    setPage("profile");
-  };
-  const openHero = (id: number) => {
-    setHeroId(id);
-    setPage("heroes");
-  };
+  const openProfile = (id: number) => go({ page: "profile", accountId: id === ownAccountId ? null : id });
+  const openHero = (id: number) => go({ page: "heroes", heroId: id });
   /** From Live: the hero against the teams of the match, with the numbers Live shows. */
   const openBuild = (preset: BuildPreset) => {
     setTeams({ enemyIds: preset.enemyIds, allyIds: preset.allyIds });
     setFilters(defaultFilters);
     openHero(preset.heroId);
   };
-  const openSettings = (section: SettingsSection) => {
-    setSettingsSection(section);
-    setPage("settings");
-  };
+  const openSettings = (id: SettingsSection) => go({ page: "settings", settings: id });
   /** An entry of the sidebar always leads to its first view: the own profile, the hero list. */
   const openPage = (id: PageId) => {
-    if (id === "profile") {
-      setProfileAccount(null);
-      setProfileSection("overview");
-    }
-    if (id === "heroes") setHeroId(null);
-    if (id === "items") setItemJump({ id: null, n: 0 });
-    if (id === "settings") setSettingsSection("general");
     setVisit((n) => n + 1);
-    setPage(id);
+    go({ page: id });
   };
-  useTauriEvent<null>("show-live", () => setPage("live"));
-  // Each view starts at the top, not where the last one was scrolled to.
+  useTauriEvent<null>("show-live", () => go({ page: "live" }));
+  // A new view starts at its top; back and forward lead to where it was left.
+  useLayoutEffect(() => {
+    mainRef.current?.scrollTo({ top: trail.now.scroll });
+  }, [trail.now]);
   useEffect(() => {
-    mainRef.current?.scrollTo({ top: 0 });
-  }, [page, profileAccount, profileSection, heroId, settingsSection]);
+    const onMouse = (e: MouseEvent) => {
+      if (e.button !== MOUSE_BACK && e.button !== MOUSE_FORWARD) return;
+      const next = (e.button === MOUSE_BACK ? goBack : goAhead)(trail, mainRef.current?.scrollTop ?? 0);
+      if (next === trail || document.querySelector("dialog[open]")) return;
+      // The website's demo is a page in a browser, which would leave it.
+      e.preventDefault();
+      setTrail(next);
+    };
+    window.addEventListener("mouseup", onMouse);
+    return () => window.removeEventListener("mouseup", onMouse);
+  }, [trail]);
 
   const status = game == null ? "Waiting for the game log" : phaseText[game.phase];
   const running = game != null && game.phase !== "NotRunning";
@@ -223,8 +249,8 @@ function MainWindow({ start }: { start: PageId }) {
           <Finder
             onHero={openHero}
             onItem={(item) => {
-              setItemJump(({ n }) => ({ id: item.id, n: n + 1 }));
-              setPage("items");
+              setItemSearches((n) => n + 1);
+              go({ page: "items", itemId: item.id });
             }}
             onPlayer={openProfile}
           />
@@ -235,10 +261,12 @@ function MainWindow({ start }: { start: PageId }) {
             {page === "profile" && (
               <ProfilePage
                 key={visit}
-                accountId={profileAccount}
-                section={profileSection}
-                onSection={setProfileSection}
-                onSelect={(id) => setProfileAccount(id === ownAccountId ? null : id)}
+                accountId={accountId}
+                section={section}
+                onSection={(id) => go({ section: id })}
+                match={match}
+                onMatch={(open) => (open ? go({ match: open }) : close())}
+                onSelect={openProfile}
                 ownAccountId={ownAccountId}
               />
             )}
@@ -252,16 +280,20 @@ function MainWindow({ start }: { start: PageId }) {
                   filters={filters}
                   onFilters={setFilters}
                   ownAccountId={ownAccountId}
-                  onBack={() => setHeroId(null)}
+                  tab={heroTab}
+                  onTab={(id) => go({ heroTab: id })}
+                  match={match}
+                  onMatch={(open) => (open ? go({ match: open }) : close())}
+                  onBack={() => go({ heroId: null })}
                   onOpenProfile={openProfile}
                 />
               ) : (
-                <HeroesPage teams={teams} onTeams={setTeams} filters={filters} onFilters={setFilters} ownAccountId={ownAccountId} onHero={setHeroId} />
+                <HeroesPage teams={teams} onTeams={setTeams} filters={filters} onFilters={setFilters} ownAccountId={ownAccountId} onHero={openHero} />
               ))}
-            {page === "items" && <ItemsPage key={itemJump.n} openItem={itemJump.id} filters={filters} onFilters={setFilters} />}
+            {page === "items" && <ItemsPage key={`${itemId}:${itemSearches}`} openItem={itemId} filters={filters} onFilters={setFilters} />}
             {page === "leaderboard" && <LeaderboardPage ownAccountId={ownAccountId} onOpenProfile={openProfile} />}
-            {page === "recordings" && <RecordingsPage key={visit} ownAccountId={ownAccountId} onSettings={() => openSettings("recording")} />}
-            {page === "settings" && <SettingsPage section={settingsSection} onSection={setSettingsSection} />}
+            {page === "recordings" && <RecordingsPage key={visit} ownAccountId={ownAccountId} open={video} onOpen={(open) => (open ? go({ video: open }) : close())} onSettings={() => openSettings("recording")} />}
+            {page === "settings" && <SettingsPage section={settings} onSection={(id) => go({ settings: id })} />}
           </Suspense>
         </main>
       </div>
