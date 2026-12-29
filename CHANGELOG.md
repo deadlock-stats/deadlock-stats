@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.7 (2026-12-29)
+
+- **In-game mod:** now part of the setup, already ticked. It brings both teams, live values, the result and builds in the shop. If it is missing, Live offers it with one click. You can still untick it or remove it in Settings.
+- **Kills, deaths and assists during a match:** they count on between two looks at the scoreboard. Before, they stood still until you pressed Tab.
+- **Grade right after a match:** closer to the final one. The souls and the clock stop when the match ends, and the list shows the final result as soon as it is there.
+- **Back and forward:** the side buttons of your mouse work like in a browser, across pages, tabs, matches and videos.
+- **Overlay:** player names stay for the whole match. Before, only hero names were left after three minutes. Alt+Tab no longer lists the overlay.
+- **Builds:** an item for lane or mid game makes way for one of the same price that clearly helps more.
+- **Replay:** marks, kills, deaths and objectives have their own tracks below the video and the map. Click a track's name to switch it off.
+- **Search:** without a matching hero or item, it looks for players on its own.
+- **Faster statistics:** they load in about half the time, and the last ones are there at once while new ones load.
+- **Smaller fixes:** matches that ended while the app was closed are all in the list now. When sending a match's download key fails, the app tries again. If an update cannot be installed, the button stays and says why.
+
 ## 0.3.6 (2026-12-28)
 
 - **Fast match details, new (Windows):** items, places and the map replay are usually there within minutes of a match. Before, it often took hours, because deadlock-api.com lacked the match's download key. After a match, never during one, the app reads that key from Deadlock's memory and sends it there. On by default, unless you had turned match reports off. One switch for both, in Settings and in the setup.
