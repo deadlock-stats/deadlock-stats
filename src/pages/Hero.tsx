@@ -71,7 +71,7 @@ export function HeroPage({ heroId, teams, onTeams, filters, onFilters, ownAccoun
     <>
       <SubjectHead
         picture={<HeroPortrait hero={hero} height={60} />}
-        back={{ label: "Heroes", onClick: onBack }}
+        onBack={onBack}
         name={
           <>
             <h1 className="ellipsis">{hero?.name ?? "…"}</h1>

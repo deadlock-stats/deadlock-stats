@@ -46,7 +46,7 @@ export function PillTabs<T extends string>({ tabs, value, onChange, label }: { t
 export function SubjectHead({
   picture,
   name,
-  back,
+  onBack,
   below,
   marks,
   tabs,
@@ -54,7 +54,7 @@ export function SubjectHead({
   picture: ReactNode;
   name: ReactNode;
   /** The way back, above the name. */
-  back?: { label: string; onClick: () => void };
+  onBack?: () => void;
   /** One line under the name. */
   below?: ReactNode;
   marks: ReactNode;
@@ -65,10 +65,10 @@ export function SubjectHead({
       <div className="subject-id">
         {picture}
         <div className="subject-name">
-          {back && (
-            <button type="button" className="subject-back" onClick={back.onClick}>
+          {onBack && (
+            <button type="button" className="subject-back" onClick={onBack}>
               <Icon name="back" size={13} />
-              {back.label}
+              Back
             </button>
           )}
           <div className="subject-title">{name}</div>

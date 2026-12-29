@@ -76,6 +76,7 @@ type Props = {
   onMatch: (match: OpenMatch | null) => void;
   /** Another player always opens on their overview, whatever page the click came from. */
   onSelect: (id: number) => void;
+  onBack: () => void;
   ownAccountId: number | null;
 };
 
@@ -120,6 +121,7 @@ function PlayerProfile({
   onMatch,
   ownAccountId,
   onSelect,
+  onBack,
 }: Omit<Props, "accountId"> & { accountId: number }) {
   const isOwn = accountId === ownAccountId;
   const heroes = useHeroes();
@@ -359,7 +361,7 @@ function PlayerProfile({
     <div className="stack">
       <SubjectHead
         picture={steam?.avatarmedium ? <img className="subject-avatar" src={steam.avatarmedium} alt="" /> : <span className="subject-avatar" />}
-        back={!isOwn && ownAccountId != null ? { label: "My profile", onClick: () => onSelect(ownAccountId) } : undefined}
+        onBack={!isOwn && ownAccountId != null ? onBack : undefined}
         name={
           <>
             <h1 className="ellipsis" title={steam?.personaname ?? undefined}>{steam?.personaname ?? `Account ${accountId}`}</h1>
