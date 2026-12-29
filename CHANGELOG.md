@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.8 (2026-12-29)
+
+- **Back on profiles and heroes:** leads to where you opened them, such as the player before, a match or Live. Before, it always led to your own profile or the hero list.
+- **Side buttons of the mouse:** a worn button that sends one press twice no longer goes two steps back.
+
 ## 0.3.7 (2026-12-29)
 
 - **In-game mod:** now part of the setup, already ticked. It brings both teams, live values, the result and builds in the shop. If it is missing, Live offers it with one click. You can still untick it or remove it in Settings.
