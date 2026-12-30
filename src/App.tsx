@@ -171,10 +171,19 @@ function MainWindow({ start }: { start: PageId }) {
     openHero(preset.heroId);
   };
   const openSettings = (id: SettingsSection) => go({ page: "settings", settings: id });
-  /** An entry of the sidebar always leads to its first view: the own profile, the hero list. */
+  /** The profile shown last, for the way back to it from another page. */
+  const lastProfile = useRef<Pick<Place, "accountId" | "section">>(FIRST_VIEWS);
+  useEffect(() => {
+    if (page === "profile") lastProfile.current = { accountId, section };
+  }, [page, accountId, section]);
+  /**
+   * An entry of the sidebar leads to its first view, such as the hero list. Only Profile leads to the
+   * player shown last, and from there to the own profile.
+   */
   const openPage = (id: PageId) => {
     setVisit((n) => n + 1);
-    go({ page: id });
+    const { accountId, section } = lastProfile.current;
+    go(id === "profile" && page !== "profile" ? { page: id, accountId, section } : { page: id });
   };
   useTauriEvent<null>("show-live", () => go({ page: "live" }));
   // A new view starts at its top; back and forward lead to where it was left.
@@ -216,7 +225,8 @@ function MainWindow({ start }: { start: PageId }) {
               aria-current={page === p.id ? "page" : undefined}
               onPointerEnter={() => void p.load?.()}
               onFocus={() => void p.load?.()}
-              onClick={() => openPage(p.id)}
+              // A double click is meant as one: its second half would leave the player just opened.
+              onClick={(e) => e.detail < 2 && openPage(p.id)}
             >
               <Icon name={p.icon} size={18} />
               <span>{p.label}</span>
