@@ -30,10 +30,16 @@ function panel(id, props = {}, children = []) {
 const label = (classes, text) => panel("", { classes, text, paneltype: "Label" });
 const player = (heroid, own) =>
   panel("", { classes: own ? "LocalPlayer" : "" }, [
-    panel("HeroBadge", { heroid }), label("HeroLevelLabel", "10"), panel("SoulsValue", { text: "9k" }), label("kills", "1"), label("deaths", "1"), label("assists", "1"),
+    panel("HeroBadge", { heroid, paneltype: "CitadelHeroBadge" }), label("PlayerName", `Player ${heroid}`), label("HeroLevelLabel", "10"), panel("SoulsValue", { text: "9k" }), label("kills", "1"), label("deaths", "1"), label("assists", "1"),
   ]);
+// As in the game: no picture has a readable hero, a helper's is in its panel's id.
+const named = (id, heroid) => panel(id, {}, [label("personaName", heroid ? `Player ${heroid}` : "")]);
 const kill = (killer, victim, helpers = [], classes = "") =>
-  panel("", { classes }, [panel("KillerImage", { heroid: killer }), panel("VictimImage", { heroid: victim }), ...helpers.map((heroid) => panel("", { classes: "assister", heroid }))]);
+  panel("", { classes }, [
+    named("KillerContainer", killer),
+    named("VictimContainer", victim),
+    panel("AssistsContainer", {}, helpers.map((heroid) => panel(`PlayerAssist${heroid}`, { classes: "assister" }))),
+  ]);
 
 function hud() {
   const own = player(1, true);

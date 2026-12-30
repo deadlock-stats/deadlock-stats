@@ -35,7 +35,7 @@
 "use strict";
 
 var TAG = "[DeadlockStats]";
-var VERSION = "32";
+var VERSION = "33";
 var AUTO = true;                      // buildmod.rs packs false here when automatic loading is off
 var RETRY_S = [2];                    // pause after the 1st, 2nd, ... failed automatic try; the last repeats
 var AUTO_TICK_S = 0.1;
@@ -840,19 +840,18 @@ var NO_HERO_DIED = ["bossDied", "midBoss", "SoulBagPickup", "SoulBagStolen", "Id
 var feed = null;
 var feedAt = 0;
 var feedSeen = {};                    // { "<killer>><victim>": when it was last there }
-var feedNames = null;                 // { player or hero name: hero id }, only when a picture has no id
-var feedNoted = false;
+var feedNames = null;                 // { player or hero name: hero id }
+var unreadNoted = false;
 var sinceTab = {};                    // { hero id: [kills, deaths, assists] }
 var tabValues = "";
 var tabAt = 0;
 
-function feedHero(entry, picture, label) {
-    var image = entry.FindChildTraverse(picture);
-    var hero = image ? numProp(image, "heroid") : 0;
+// The feed's pictures do not tell their hero to a script, so the name beside them does.
+function feedHero(entry, label) {
     var text = entry.FindChildTraverse(label);
     text = text && text.FindChildrenWithClassTraverse("personaName")[0];
-    var name = hero || !text ? "" : nameKey(text.text);
-    if (!name) return hero;
+    var name = text ? nameKey(text.text) : "";
+    if (!name) return 0;
     if (!feedNames) {
         var players = boardEntries.map(function (e) { return e.panel; });
         feedNames = topBarHeroes(players);
@@ -861,15 +860,15 @@ function feedHero(entry, picture, label) {
     return feedNames["n:" + name] || 0;
 }
 
-// Counts only, for the app's log file: whether the feed's pictures name their heroes.
-function noteFeed(entry, killer, victim, helpers) {
-    if (feedNoted) return;
-    feedNoted = true;
-    var image = entry.FindChildTraverse("VictimImage");
-    var keys = [];
-    try { for (var k in image) if (/hero|src/i.test(k)) keys.push(k); } catch (e) { /* */ }
-    msg("probe feed picture=" + (image ? numProp(image, "heroid") : "none") + " killer=" + killer + " victim=" + victim +
-        " assists=" + helpers.join(",") + " keys=" + keys.join(","));
+// Helpers have a picture without a name; the game puts their hero id into its panel's id.
+function feedHelpers(entry) {
+    var pictures = entry.FindChildrenWithClassTraverse("assister");
+    var heroes = pictures.map(function (p) { return Number((/^PlayerAssist(\d+)$/.exec(p.id) || [])[1] || 0); }).filter(Boolean);
+    if (!unreadNoted && entry.BHasClass("hasAssists") && heroes.length < (pictures.length || 1)) {
+        unreadNoted = true;
+        msg("probe assists unread: " + pictures.length + " pictures, ids=" + pictures.map(function (p) { return p.id; }).join(","));
+    }
+    return heroes;
 }
 
 function watchFeed(now) {
@@ -889,16 +888,15 @@ function watchFeed(now) {
     for (var i = 0; feed && i < feed.GetChildCount(); i++) {
         var entry = feed.GetChild(i);
         if (NO_HERO_DIED.some(function (c) { return entry.BHasClass(c); })) continue;
-        var victim = feedHero(entry, "VictimImage", "VictimContainer");
+        var victim = feedHero(entry, "VictimContainer");
         if (!victim) continue;
         var alone = entry.BHasClass("noKiller") || entry.BHasClass("killedSelf");
-        var killer = alone ? 0 : feedHero(entry, "KillerImage", "KillerContainer");
+        var killer = alone ? 0 : feedHero(entry, "KillerContainer");
         var key = killer + ">" + victim;
         var known = now - (feedSeen[key] || 0) < FEED_GONE_MS;
         feedSeen[key] = now;
         if (known) continue;
-        var helpers = entry.FindChildrenWithClassTraverse("assister").map(function (p) { return numProp(p, "heroid"); }).filter(Boolean);
-        noteFeed(entry, killer, victim, helpers);
+        var helpers = feedHelpers(entry);
         msg("kill " + lastClock + " " + key + " " + helpers.join(","));
         // The scoreboard has it already.
         if (now - tabAt <= FEED_EVERY_MS) continue;
