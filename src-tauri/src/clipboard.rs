@@ -3,8 +3,9 @@
 //! Linux uses wl-clipboard, xclip or xsel, whichever is installed; macOS pbcopy/pbpaste.
 
 /// What the clipboard holds. `Other` is anything that is not text (an image, files).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum Content {
+    #[default]
     Empty,
     Text(String),
     Other,
@@ -18,6 +19,7 @@ mod platform {
     use std::ffi::c_void;
     use std::io;
     use std::ptr::null_mut;
+    use std::sync::{Mutex, MutexGuard};
 
     type Handle = *mut c_void;
 
@@ -46,15 +48,19 @@ mod platform {
     const GMEM_MOVEABLE: u32 = 0x0002;
 
     /// The clipboard is open while this lives. Another program may hold it for a moment,
-    /// so opening is retried for about half a second.
-    struct Open;
+    /// so opening is retried for about half a second. Windows does not keep the threads of one
+    /// process apart, and reading while another one closes it corrupts the heap: hence the lock.
+    struct Open(#[allow(dead_code)] MutexGuard<'static, ()>);
+
+    static IN_USE: Mutex<()> = Mutex::new(());
 
     impl Open {
         fn new() -> io::Result<Self> {
+            let lock = IN_USE.lock().unwrap_or_else(|p| p.into_inner());
             for _ in 0..25 {
                 // SAFETY: no owner window; the clipboard is closed again in Drop.
                 if unsafe { OpenClipboard(null_mut()) } != 0 {
-                    return Ok(Open);
+                    return Ok(Open(lock));
                 }
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
@@ -124,7 +130,7 @@ mod platform {
     }
 
     /// Everything the clipboard held: each format with its bytes (empty when it was empty).
-    #[derive(Debug, Clone, PartialEq, Eq)]
+    #[derive(Debug, Clone, Default, PartialEq, Eq)]
     pub struct Saved(Vec<(u32, Vec<u8>)>);
 
     /// More is not saved (a huge image, say); the build is then not loaded.
@@ -377,5 +383,18 @@ mod tests {
         assert_eq!(read().unwrap(), Content::Text(text.into()));
         put_back(&saved).unwrap();
         assert_eq!(read().unwrap(), before);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod threads {
+    /// Windows lets two threads of one process open the clipboard at once, which corrupts the heap.
+    #[test]
+    fn several_threads_read_at_once() {
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                s.spawn(|| (0..500).for_each(|_| drop(super::save())));
+            }
+        });
     }
 }
