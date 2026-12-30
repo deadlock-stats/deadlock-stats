@@ -10,14 +10,9 @@ Some skills carry their own upstream license, kept in the skill folder:
 
 | Skill | Upstream | License |
 | --- | --- | --- |
-| babysit | t3dotgg/tstack (Theo Browne) | MIT, `babysit/LICENSE` |
 | humanizer | Siqi Chen | MIT, `humanizer/LICENSE` |
-| logging-best-practices | boristane | MIT (frontmatter) |
 | react-best-practices | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) at 18e8440, copied unchanged on 2026-12-19 | MIT (frontmatter) |
-| security-best-practices | not named upstream | Apache-2.0, `security-best-practices/LICENSE.txt` |
-| security-threat-model | not named upstream | Apache-2.0, `security-threat-model/LICENSE.txt` |
 | security-review | OWASP Cheat Sheet Series | CC BY-SA 4.0, `security-review/LICENSE` |
-| skill-creator | Anthropic and OpenAI skill-creator | see the note in `skill-creator/SKILL.md` |
 
 ## Not adopted
 
@@ -31,5 +26,9 @@ Some skills carry their own upstream license, kept in the skill folder:
 | verify-desktop, pixel-diff | Built on the mod manager's E2E and screenshot tooling |
 | worktree-management | Needs the `wtx` CLI |
 | transcript-search | Needs the mod manager's transcripts MCP server |
+
+## Removed
+
+Taken out on 2026-12-30, as they had no known use here or another skill covers them: `adversarial-review`, `babysit`, `calldiff`, `code-simplifier`, `create-verification-skill`, `fix-pr`, `handoff`, `improve-codebase-architecture`, `logging-best-practices`, `maintain-verification-skill`, `opensrc`, `rebase`, `recomposing-commits`, `security-best-practices`, `security-threat-model`, `show-me`, `skill-creator`, `skill-scanner`, `thermo-nuclear-code-quality-review`, `wait-what`. The Git history still has them.
 
 Project rules every skill defers to: [AGENTS.md](../../AGENTS.md).

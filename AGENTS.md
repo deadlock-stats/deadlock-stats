@@ -68,7 +68,7 @@ These hold for every change. When one fights the task, stop and ask the user bef
 - Write UI text in English, in the [product voice](PRODUCT.md#product-principles): short, concrete, game names, honest numbers. Run [review-copy](.claude/skills/review-copy/SKILL.md) and then [isitsimple](.claude/skills/isitsimple/SKILL.md) before finishing a change that adds or changes user-facing text.
 - Show sample sizes next to rates, and say when data is loading, missing, rate limited or delayed.
 - Keep the overlay cheap: no animation, no polling of its own, no focus. It reuses the main window's data through events.
-- Log in the backend with `log_line` (`[area] what -> result (ms)`); the frontend does not log. See [logging-best-practices](.claude/skills/logging-best-practices/SKILL.md).
+- Log in the backend with `log_line` (`[area] what -> result (ms)`); the frontend does not log.
 - Use Rust edition 2024. Verify Rust changes with `pnpm test:rust` and `pnpm check:rust`.
 - Build Rust into `src-tauri/target`; each further target folder takes several GB. When a build needs its own (`--target-dir`, `CARGO_TARGET_DIR`), put it in your scratchpad and delete that folder before you finish.
 - Write tests that catch a regression nothing else does; follow [testing](.claude/context/TESTING.md).
@@ -143,8 +143,8 @@ Read [Tauri conventions](.claude/context/TAURI.md) before changing commands, win
 - For React performance (re-renders, bundle size, data fetching), use [react-best-practices](.claude/skills/react-best-practices/SKILL.md). Its Next.js, server and RSC rules do not apply here, and libraries it suggests (SWR, better-all, lru-cache) still need the user's yes.
 - For API drift ("Unexpected response from …", a dead endpoint), use [api-endpoints](.claude/skills/api-endpoints/SKILL.md).
 - For security questions on commands, file access or rendering of player names, use [security-review](.claude/skills/security-review/SKILL.md).
-- For commits use [commit](.claude/skills/commit/SKILL.md); for history clean-up [recomposing-commits](.claude/skills/recomposing-commits/SKILL.md) or [rebase](.claude/skills/rebase/SKILL.md).
-- On request, use [simplify](.claude/skills/simplify/SKILL.md) for a scoped clean-up, [handoff](.claude/skills/handoff/SKILL.md) to continue elsewhere, and [writing-for-agents](.claude/skills/writing-for-agents/SKILL.md) when editing this file, the context docs or a skill.
+- For commits use [commit](.claude/skills/commit/SKILL.md).
+- On request, use [simplify](.claude/skills/simplify/SKILL.md) for a scoped clean-up and [writing-for-agents](.claude/skills/writing-for-agents/SKILL.md) when editing this file, the context docs or a skill.
 - Testing the app in place: the user often has their own instance open, and a second instance collides over WebView2. Ask before starting `pnpm app:dev`, or run the frontend alone with `pnpm dev` where Tauri calls are not needed.
 - [README.md](README.md) is for players: what the app does, privacy, install, first start, FAQ. It names no comparable apps and no former name. Technical detail goes into CONTRIBUTING.md.
 - Keep each rule in one place: shared rules here, detail in `.claude/context/`, procedures in `.claude/skills/`. When a decision changes, rewrite the old text instead of adding the new rule beside it.

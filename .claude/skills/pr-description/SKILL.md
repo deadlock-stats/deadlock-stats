@@ -24,7 +24,7 @@ Start from the row that matches the change, then add a section only when its tri
 | Single concern, a handful of files | Ticket line, 1–3 sentence summary, test plan. |
 | Several independent changes, or non-obvious reasoning | One numbered section per change. A diagram only where it beats a sentence. |
 
-Add, at any size: a callstack when the [calldiff](../calldiff/SKILL.md) inclusion test passes, a before/after table when data outcomes changed, the artifact you looked at when you verified by looking, a follow-up ticket when something is left undone.
+Add, at any size: a before/after table when data outcomes changed, the artifact you looked at when you verified by looking, a follow-up ticket when something is left undone.
 
 ## How to write it
 
@@ -38,8 +38,6 @@ Add, at any size: a callstack when the [calldiff](../calldiff/SKILL.md) inclusio
 
 **Number sections when there are several**, and reference them from the test plan (`§3`) so each test defends a claim.
 
-**Callstack** only when the [calldiff](../calldiff/SKILL.md) skill's inclusion test passes. Paste `npx calldiff@latest diff` output and narrate the `+` / `-` lines.
-
 **The test plan proves the change.** Name each new test, map it to the section it defends, and say it failed without the change. List updated assertions as from/to. Name the suites that ran, and pre-existing failures that also fail on the base.
 
 **Predict data outcomes** with one row per user-visible quantity, where the numbers came from, and how someone else confirms them after merge.
@@ -52,5 +50,4 @@ The title becomes the squash commit. Follow [git-conventions](../git-conventions
 
 ## Related
 
-- [calldiff](../calldiff/SKILL.md) — callstack diffs for the Callstack section.
 - [git-conventions](../git-conventions/SKILL.md) — title and squash-commit format.

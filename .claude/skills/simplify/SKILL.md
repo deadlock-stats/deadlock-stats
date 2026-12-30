@@ -50,5 +50,3 @@ Launch all four with the same model as the parent, giving each the relevant proj
 ## Related
 
 - [deslop](../deslop/SKILL.md): runs here as the fourth reviewer; invoke it directly to deslop a whole branch diff.
-- [thermo-nuclear-code-quality-review](../thermo-nuclear-code-quality-review/SKILL.md): deeper structural review when simplification isn't enough.
-- [improve-codebase-architecture](../improve-codebase-architecture/SKILL.md): longer-horizon architecture opportunities.
