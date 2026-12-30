@@ -151,6 +151,10 @@ impl LogParser {
                 state.leave_queue();
             }
         } else if let Some(caps) = p.lobby_created.captures(line) {
+            // The queue goes on while the player tests a hero, and the match starts from there.
+            if state.match_mode == MatchMode::Sandbox {
+                state.end_match();
+            }
             self.prepare_match_hero_tracking(state);
             if matches!(
                 state.phase,
@@ -774,6 +778,29 @@ mod tests {
         assert!(!state.played_out);
         feed(&mut parser, &mut state, &["OnGameStateChanged: PostGame (8)"]);
         assert_eq!((state.phase, state.played_out), (GamePhase::PostMatch, true));
+    }
+
+    /// Recorded 2026-12-30: the match counted as Sandbox and was not recorded.
+    #[test]
+    fn a_match_found_while_testing_a_hero_is_a_match_of_its_own() {
+        let mut parser = LogParser::new();
+        let mut state = GameState::new();
+        feed(
+            &mut parser,
+            &mut state,
+            &[
+                "[Client] CL:  Connected to '127.0.0.1:27015'",
+                "[Client] Map: \"new_player_basics\"",
+                "OnGameStateChanged: GameInProgress (7)",
+                "[Client] vmdl camera pose success! models/heroes/inferno/inferno.vmdl",
+            ],
+        );
+        assert_eq!((state.match_mode, state.loaded), (MatchMode::Sandbox, true));
+        feed(&mut parser, &mut state, &["Lobby 101893467646487792 for Match 81374442 created"]);
+        assert_eq!((state.match_mode, state.loaded, state.match_id), (MatchMode::Unknown, false, Some(81374442)));
+        assert_eq!((state.hero_key.as_deref(), state.match_start_time), (None, None));
+        start_online_match(&mut parser, &mut state, 12);
+        assert_eq!((state.phase.in_match(), state.match_mode), (true, MatchMode::Unranked));
     }
 
     #[test]
