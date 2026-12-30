@@ -51,7 +51,7 @@ function RecordingSwitchPanel(props: PanelProps) {
   const pick = async () => {
     props.onError(null);
     try {
-      const folder = await call<string | null>("pick_recording_folder");
+      const folder = await call<string | null>("pick_folder");
       if (folder) await save({ folder });
     } catch (e) {
       props.onError(errorText(e));

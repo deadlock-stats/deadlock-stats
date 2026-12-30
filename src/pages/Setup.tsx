@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { RankBadge, ErrorNote, Icon, LogoMark } from "../components/ui";
+import { RankBadge, ErrorNote, Icon, LogoMark, Note } from "../components/ui";
 import { apiGet, call, playerRankSchema, type LaunchStatus, type SettingsView } from "../lib/api";
 import { useRanks } from "../lib/assets";
 import { errorText } from "../lib/format";
 import { modPresent, useLaunchStatus, useMatchHistory, useOwnAccountId, useSteamProfiles } from "../lib/live";
 import { FAST_DETAILS_HINT, WINDOWS } from "../lib/platform";
+import { canAddLive, CLOSES, closes } from "../lib/setup";
 import { GameFolderPanel, useSettingsPanel } from "./Settings";
 
 /** One line of the setup: a box to tick, or a green check once it is done. */
@@ -72,26 +73,30 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
   const [mod, setMod] = useState(true);
   const [reports, setReports] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [changed, setChanged] = useState(false);
 
   const noFolder = view != null && view.effectiveGamePath == null;
   // Steam knows no launch options before Deadlock's first start; Live asks again then.
   const canLive = status?.options != null;
   const liveDone = status?.condebug === true;
   const modDone = modPresent(view);
-  const addLive = live && canLive && !liveDone;
+  const addLive = live && canAddLive(status);
+  const closing = closes(status, live);
   const addMod = mod && !modDone && !noFolder;
   const reportMatches = reports ?? view?.reportMatches ?? true;
 
   const setUp = async () => {
     setBusy(true);
     setError(null);
+    setChanged(false);
     try {
-      if (addLive) {
-        // Closing Deadlock or Steam only happens after the button said so.
-        const now = await refresh();
-        if (now.gameRunning !== status.gameRunning || now.steamRunning !== status.steamRunning) return;
-        store(await call<LaunchStatus>("add_condebug", { closeGame: now.gameRunning }));
+      const now = live && !liveDone ? await refresh() : status;
+      // Closing Deadlock or Steam only happens after the button said so.
+      if (closes(now, live) > closing) {
+        setChanged(true);
+        return;
       }
+      if (live && canAddLive(now)) store(await call<LaunchStatus>("add_condebug", { closeGame: now?.gameRunning ?? false }));
       if (addMod) setView(await call<SettingsView>("install_build_mod"));
       if (view && reportMatches !== view.reportMatches) setView(await call<SettingsView>("set_report_matches", { enabled: reportMatches }));
       // On by default, but only the first time: who runs the setup again keeps their choice. A
@@ -110,7 +115,8 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
     }
   };
 
-  const action = !addLive ? (addMod ? "Set up" : "Start") : status.gameRunning ? "Close Deadlock and set up" : status.steamRunning ? "Set up and restart Steam" : "Set up";
+  const action =
+    closing === CLOSES.game ? "Close Deadlock and set up" : closing === CLOSES.steam ? "Set up and restart Steam" : addLive || addMod ? "Set up" : "Start";
 
   return (
     <div className="setup">
@@ -125,7 +131,7 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
             disabled={busy || !canLive}
             onChange={setLive}
             title="Live matches"
-            hint={status && !canLive ? "Start Deadlock once from Steam first." : <>Adds <code>-condebug</code> to Deadlock in Steam.</>}
+            hint={status && !canLive ? "Start Deadlock once, then come back here." : <>Both teams' ranks and a build against them. Adds <code>-condebug</code> to Deadlock in Steam.</>}
             aside={!canLive ? undefined : status.gameRunning ? "Closes Deadlock and restarts Steam" : status.steamRunning ? "Restarts Steam" : undefined}
           />
           <Choice
@@ -146,7 +152,18 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
             aside="Optional"
           />
         </div>
+        {closing !== CLOSES.nothing && (changed || closing === CLOSES.game) && !busy && (
+          <Note tone="warn">
+            {changed && `${closing === CLOSES.game ? "Deadlock" : "Steam"} is running now. `}
+            {closing === CLOSES.game ? "Closing Deadlock leaves a running match." : "Click again to restart it."}
+          </Note>
+        )}
         <footer className="setup-foot">
+          {view?.setupDone === false && (
+            <span className="muted small">
+              {WINDOWS ? "The app starts with Windows and keeps running next to the clock when closed." : "The app starts when you sign in."} Change it in Settings.
+            </span>
+          )}
           <button className="btn primary lg" type="button" disabled={busy || !view || !status} onClick={setUp}>
             {busy ? (addLive ? "Waiting for Steam to close…" : "Setting up…") : action}
           </button>

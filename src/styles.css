@@ -807,7 +807,8 @@ button.hero-line:focus-visible { outline: 2px solid var(--gold); outline-offset:
 .setup-choice input { width: 16px; height: 16px; margin: 0; }
 .setup-choice .icon { color: var(--good); }
 .setup-choice strong { display: block; font-weight: 600; }
-.setup-foot { display: flex; justify-content: flex-end; }
+.setup-foot { display: flex; align-items: center; gap: 24px; }
+.setup-foot .btn { flex: none; margin-left: auto; }
 
 /* GitHub profile pictures in the team dialog; the first letter shows until the image loads */
 .avatar { position: relative; display: grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; background: var(--panel-3); border: 1px solid var(--line-strong); }

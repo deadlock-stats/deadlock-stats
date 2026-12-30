@@ -76,38 +76,43 @@ function BuildLoaderPanel(props: PanelProps) {
 
 export function GameFolderPanel(props: PanelProps) {
   const { view } = props;
-  const { run } = useRun(props);
+  const { busy, run } = useRun(props);
   const [path, setPath] = useState(view?.gamePath ?? "");
   useEffect(() => setPath(view?.gamePath ?? ""), [view?.gamePath]);
+  const [searched, setSearched] = useState(false);
+  const found = view?.effectiveGamePath != null;
+
+  const pick = async () => {
+    props.onError(null);
+    setSearched(false);
+    try {
+      const folder = await call<string | null>("pick_folder");
+      if (folder) await run("set_game_path", { path: folder });
+    } catch (e) {
+      props.onError(errorText(e));
+    }
+  };
+  const detect = async () => {
+    setSearched(false);
+    setSearched(await run("set_game_path", { path: null }));
+  };
 
   return (
     <Panel
       title="Game folder"
-      aside={view && <span className={`tag ${view.effectiveGamePath ? "ok" : "missing"}`}>{view.effectiveGamePath ? "found" : "not found"}</span>}
+      aside={view && <span className={`tag ${found ? "ok" : "missing"}`}>{found ? "found" : "not found"}</span>}
     >
       <div className="stack">
-        <form
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run("set_game_path", { path });
-          }}
-        >
-          <input
-            className="input wide"
-            value={path}
-            onChange={(e) => setPath(e.target.value)}
-            placeholder={view?.detectedGamePath ?? (WINDOWS ? "…\\steamapps\\common\\Deadlock" : "…/steamapps/common/Deadlock")}
-            aria-label="Game folder"
-          />
-          <button className="btn primary" type="submit" disabled={!path.trim()}>
-            Save
+        <div className="row">
+          <button className={`btn${found ? "" : " primary"}`} type="button" disabled={busy || !view} onClick={pick}>
+            Choose folder
           </button>
-          <button className="btn" type="button" onClick={() => run("set_game_path", { path: null })}>
+          <button className="btn" type="button" disabled={busy || !view} onClick={detect}>
             Detect automatically
           </button>
-        </form>
-        {view && (
+        </div>
+        {searched && !found && <Note tone="warn">Deadlock was not found. Choose the folder it is installed in.</Note>}
+        {found && (
           <dl className="kv">
             {view.detectedGamePath !== view.effectiveGamePath && (
               <>
@@ -116,7 +121,7 @@ export function GameFolderPanel(props: PanelProps) {
               </>
             )}
             <dt>In use</dt>
-            <dd>{view.effectiveGamePath ?? "–"}</dd>
+            <dd>{view.effectiveGamePath}</dd>
             <dt>console.log</dt>
             <dd>
               {view.consoleLogPath ?? "–"}{" "}
@@ -126,6 +131,28 @@ export function GameFolderPanel(props: PanelProps) {
             </dd>
           </dl>
         )}
+        <details className="why">
+          <summary>Enter the path</summary>
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setSearched(false);
+              run("set_game_path", { path });
+            }}
+          >
+            <input
+              className="input wide"
+              value={path}
+              onChange={(e) => setPath(e.target.value)}
+              placeholder={view?.detectedGamePath ?? (WINDOWS ? "…\\steamapps\\common\\Deadlock" : "…/steamapps/common/Deadlock")}
+              aria-label="Game folder"
+            />
+            <button className="btn" type="submit" disabled={busy || !path.trim()}>
+              Save
+            </button>
+          </form>
+        </details>
       </div>
     </Panel>
   );

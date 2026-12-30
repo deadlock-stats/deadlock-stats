@@ -565,12 +565,11 @@ async fn offer_live_build(state: State<'_, AppState>, text: String, build: Recom
 
 #[tauri::command]
 async fn set_game_path(state: State<'_, AppState>, path: Option<String>) -> Result<SettingsView, String> {
-    let path = path.map(|p| p.trim().to_string()).filter(|p| !p.is_empty());
-    if let Some(p) = &path
-        && !steam::is_game_dir(std::path::Path::new(p))
-    {
-        return Err(format!("Not a Deadlock folder (game/citadel is missing): {p}"));
-    }
+    let path = path
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
+        .map(|p| steam::game_dir_near(std::path::Path::new(&p)).map(|dir| dir.display().to_string()).ok_or_else(|| format!("Deadlock is not in this folder: {p}")))
+        .transpose()?;
     let new_settings = settings::update(&state.config_dir, |s| s.game_path = path)?;
     *state.game_path.write().await = settings::effective_game_path(&new_settings);
     refresh_build_mod(&state).await;
@@ -753,7 +752,7 @@ async fn set_mpo_off(app: AppHandle, state: State<'_, AppState>, enabled: bool) 
 
 /// Lets the user choose a folder; None when they cancelled.
 #[tauri::command]
-async fn pick_recording_folder(app: AppHandle) -> Result<Option<String>, String> {
+async fn pick_folder(app: AppHandle) -> Result<Option<String>, String> {
     Ok(recording::pick::ask(main_window(&app), true)?.map(|p| p.display().to_string()))
 }
 
@@ -1115,7 +1114,7 @@ pub fn run() {
             save_recording_picture,
             recording_cleanup,
             set_recording_settings,
-            pick_recording_folder,
+            pick_folder,
             add_recording,
             change_recording,
             delete_recording,

@@ -97,6 +97,12 @@ pub fn is_game_dir(path: &Path) -> bool {
     citadel_dir(path).is_dir()
 }
 
+/// Deadlock's folder for one the player chose, which may lie inside it or be a Steam library around it.
+pub fn game_dir_near(chosen: &Path) -> Option<PathBuf> {
+    let around = ["Deadlock", "common/Deadlock", "steamapps/common/Deadlock"].map(|inside| chosen.join(inside));
+    chosen.ancestors().map(Path::to_path_buf).chain(around).find(|candidate| is_game_dir(candidate))
+}
+
 pub fn detect_game_path() -> Option<PathBuf> {
     steam_roots()
         .into_iter()
@@ -118,5 +124,17 @@ mod tests {
             PathBuf::from(r"C:\Program Files (x86)\Steam"),
             PathBuf::from(r"D:\SteamLibrary"),
         ]);
+    }
+
+    #[test]
+    fn finds_the_game_around_a_chosen_folder() {
+        let library = std::env::temp_dir().join(format!("deadlock-stats-steam-near-{}", std::process::id()));
+        let game = library.join("steamapps").join("common").join("Deadlock");
+        std::fs::create_dir_all(citadel_dir(&game)).unwrap();
+        for chosen in [&game, &citadel_dir(&game), &game.join("game"), &library.join("steamapps").join("common"), &library.join("steamapps"), &library] {
+            assert_eq!(game_dir_near(chosen).as_ref(), Some(&game), "{}", chosen.display());
+        }
+        assert_eq!(game_dir_near(&library.join("elsewhere")), None);
+        std::fs::remove_dir_all(&library).unwrap();
     }
 }
