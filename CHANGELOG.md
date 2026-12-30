@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.9 (2026-12-30)
+
+- **Assists during a match:** they count on while the scoreboard is closed, like kills and deaths. Before, they stood still until you pressed Tab.
+- **Who left:** the match details show which player left and when.
+
 ## 0.3.8 (2026-12-29)
 
 - **Back on profiles and heroes:** leads to where you opened them, such as the player before, a match or Live. Before, it always led to your own profile or the hero list.
