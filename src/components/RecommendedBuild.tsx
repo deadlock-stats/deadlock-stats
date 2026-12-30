@@ -1,9 +1,7 @@
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
 import type { Hero } from "../lib/api";
-import { shopItemIndex, useHeroById, useItems } from "../lib/assets";
-import { buildCode, type GameBuild, type GameBuildCategory } from "../lib/buildCode";
+import { shopItemIndex, useItems } from "../lib/assets";
 import {
-  abilityCurrencyChanges,
   useAbilityOrder,
   useClosestBuilds,
   useImbueTargets,
@@ -11,10 +9,11 @@ import {
   type AbilityOrder,
   type ImbueTarget,
 } from "../lib/builds";
-import { BUILD_SECTIONS, hasItems, type BuildEntry, type RecommendedBuild } from "../lib/buildSelection";
+import { BUILD_SECTIONS, type BuildEntry, type RecommendedBuild } from "../lib/buildSelection";
 import type { Filters } from "../lib/filters";
-import { aboutMinutes, compact, percent, signedPoints } from "../lib/format";
-import { AbilityIcon, buyTime, copyText, CopyIdButton, Delta, Empty, ErrorNote, HeroIcon, Icon, ImbueLine, ItemIcon, Sample, Skeleton, WinRate } from "./ui";
+import { aboutMinutes, compact } from "../lib/format";
+import { PublishedBuildActions } from "./LoadBuild";
+import { AbilityIcon, buyTime, Delta, Empty, ErrorNote, HeroIcon, ImbueLine, ItemIcon, Sample, Skeleton, WinRate } from "./ui";
 
 type Props = {
   heroId: number;
@@ -125,142 +124,6 @@ export function RecommendedBuildView({ heroId, enemyIds, filters, heroById }: Pr
   );
 }
 
-
-const winRate = (rate: number) => `${percent(rate)} WR`;
-const minutes = (s: number | null) => (s == null ? null : aboutMinutes(s));
-const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
-
-/** The recommendation as an in-game build, with the numbers as item notes. */
-export function toGameBuild(
-  build: RecommendedBuild,
-  hero: Hero,
-  enemyIds: number[],
-  heroById: Map<number, Hero>,
-  abilityOrder?: AbilityOrder | null,
-  imbue: Map<number, ImbueTarget> = new Map(),
-): GameBuild {
-  const mod = (e: BuildEntry, annotation: string) => ({ abilityId: e.item.id, annotation, imbueAbilityId: imbue.get(e.item.id)?.ability.id });
-  const names = (ids: number[]) => ids.map((id) => heroById.get(id)?.name).filter(Boolean).join(", ");
-  const core = (name: string, entries: BuildEntry[]): GameBuildCategory => ({
-    name,
-    width: 340,
-    height: 284,
-    mods: entries.map((e) => mod(e, join(minutes(e.avgBuyS), winRate(e.winRate), e.against.length ? `strong vs ${names(e.against)}` : null))),
-  });
-  const categories: GameBuildCategory[] = [
-    core("#Citadel_HeroBuilds_Lane", build.lane),
-    core("#Citadel_HeroBuilds_MidGame", build.mid),
-    core("#Citadel_HeroBuilds_LateGame", build.late),
-    {
-      name: "Counter",
-      width: 520,
-      height: 164,
-      mods: build.counter.map((e) =>
-        mod(e, `${signedPoints(e.delta)} pts${e.against.length ? ` vs ${names(e.against)}` : ""}`),
-      ),
-    },
-    {
-      name: "If ahead",
-      width: 520,
-      height: 164,
-      optional: true,
-      mods: build.ahead.map((e) => mod(e, join("buy early with spare souls", minutes(e.avgBuyS), winRate(e.winRate)))),
-    },
-    {
-      name: "Optional",
-      width: 520,
-      height: 164,
-      optional: true,
-      mods: build.optional.map((e) => mod(e, join(e.phase, winRate(e.winRate)))),
-    },
-  ].filter((c) => c.mods.length > 0);
-  const enemyNames = names(enemyIds);
-  return {
-    heroId: hero.id,
-    // Only the hero: the game keeps the first name when the build loader overwrites the build.
-    name: `${hero.name} (Deadlock Stats)`,
-    description: enemyNames
-      ? `Made by Deadlock Stats against ${enemyNames}. Counter: items that win more often than usual against them.`
-      : "Made by Deadlock Stats from recent match statistics.",
-    categories,
-    abilityOrder: abilityOrder ? abilityCurrencyChanges(abilityOrder) : undefined,
-  };
-}
-
-/**
- * The recommended build as the text of the game's "paste build" button. `code` is null until
- * the build, ability order and imbue targets are loaded, and stays null when the hero has too few
- * matches for a build. Counter items may still be pending.
- */
-export function useGameBuildCode(heroId: number, enemyIds: number[], filters: Filters) {
-  const heroById = useHeroById();
-  const { build, countersPending, countersError } = useRecommendedBuild(heroId, enemyIds, filters);
-  const abilities = useAbilityOrder(heroId, filters);
-  const imbue = useImbueTargets(heroId, filters);
-  const hero = heroById.get(heroId);
-  const ready = build != null && hasItems(build) && hero != null && !abilities.isPending && !imbue.isPending;
-  const code = useMemo(
-    () => (ready ? buildCode(toGameBuild(build, hero, enemyIds, heroById, abilities.order, imbue.targets)) : null),
-    [ready, build, hero, enemyIds, heroById, abilities.order, imbue.targets],
-  );
-  return { build, code, countersPending, countersError };
-}
-
-/** Copies the build in the format of the game's own "paste build" button. */
-export function CopyBuildButton({
-  heroId,
-  enemyIds,
-  filters,
-  iconOnly = false,
-}: {
-  heroId: number;
-  enemyIds: number[];
-  filters: Filters;
-  /** For the overlay's title bar. */
-  iconOnly?: boolean;
-}) {
-  const { code, countersPending } = useGameBuildCode(heroId, enemyIds, filters);
-  const [copied, setCopied] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const ready = code != null;
-  const copy = async () => {
-    if (!code) return;
-    const failed = await copyText(code);
-    setError(failed);
-    setCopied(!failed);
-    if (!failed) window.setTimeout(() => setCopied(false), 3000);
-  };
-  const icon = copied ? "check" : error ? "alert" : "copy";
-  const hint = error ?? (countersPending ? "Counter items are still loading" : "Copies the build for the Paste button in Deadlock's build editor");
-  if (iconOnly)
-    return (
-      <button className="icon-btn" type="button" disabled={!ready} onClick={copy} title={hint} aria-label="Copy build">
-        <Icon name={icon} size={14} />
-      </button>
-    );
-  return (
-    <span className="inline">
-      {error && <span className="small bad">{error}</span>}
-      <button className={`btn primary copy-main${copied ? " done" : ""}`} type="button" disabled={!ready} onClick={copy} title={hint}>
-        <Icon name={icon} size={16} />
-        {copied ? "Copied" : error ? "Copy failed" : "Copy build"}
-      </button>
-    </span>
-  );
-}
-
-/** How to get the copied build into the game, for players without the build loader. */
-export function PasteSteps() {
-  return (
-    <details className="why">
-      <summary>How to use it in game</summary>
-      <p>
-        Copy the build, then in the shop (B): <strong>Browse builds</strong> › <strong>Create new build</strong> › <strong>Paste</strong>.
-      </p>
-    </details>
-  );
-}
-
 /** Published in-game builds closest to the recommendation, ready to pick by ID. */
 export function ClosestBuilds({ heroId, enemyIds, filters }: Omit<Props, "heroById">) {
   const { build, error: buildError } = useRecommendedBuild(heroId, enemyIds, filters);
@@ -300,14 +163,14 @@ export function ClosestBuilds({ heroId, enemyIds, filters }: Omit<Props, "heroBy
                   {b.weeklyFavorites ? ` · ${compact(b.weeklyFavorites)} favorites` : ""}
                 </span>
               </div>
-              <CopyIdButton id={b.id} label="Copy ID" />
+              <PublishedBuildActions heroId={heroId} build={b} />
             </div>
             <div className="closest-categories">
               {b.categories.slice(0, 6).map((c, ci) => (
                 <div key={ci} className="closest-category">
-                  <span className="small muted ellipsis">{c.name || `Group ${ci + 1}`}</span>
+                  <span className="small muted ellipsis">{c.name.replace(/^#?Citadel_HeroBuilds_/, "") || `Group ${ci + 1}`}</span>
                   <div className="tiles-row">
-                    {c.itemIds.map((id) => (
+                    {[...new Set(c.mods.map((m) => m.itemId))].map((id) => (
                       <span key={id} className={wanted.has(id) ? "" : "item-tile-dim"}>
                         <ItemIcon item={itemById.get(id)} size={24} />
                       </span>

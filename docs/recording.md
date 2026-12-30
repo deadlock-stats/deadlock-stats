@@ -71,7 +71,7 @@ The Clips tab suggests the newest three from the last five recordings. A scene g
 
 Decided on 2026-12-23. Three rules, each turned on by itself: keep the last X recordings, delete after X days, use at most X GB. With several on, a recording goes as soon as one applies.
 
-- Off until the user turns it on. If a rule would delete something right away, the app says how many recordings and how much space, and asks.
+- Turning recording on for the first time sets "at most 10 GB" (decided on 2026-12-30), about three matches at the usual quality; the button says so. Whoever has recordings already gets no rule unasked. If a rule would delete something right away, the app says how many recordings and how much space, and asks.
 - Clips, recordings marked "Keep" and added videos are never deleted automatically. Kept recordings do not count towards X.
 - It runs when the app starts and after a recording, never during a match, and skips a recording watched in the last 10 minutes.
 - Files are deleted for good, not moved to the recycle bin, where they would still take up the space.

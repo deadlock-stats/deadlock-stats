@@ -1,7 +1,7 @@
 // Run with: pnpm test:web (Node's own test runner, no extra dependency).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildCode, encodeHeroBuild, zstdStoredFrame } from "../src/lib/buildCode.ts";
+import { buildCode, encodeHeroBuild, publishedGameBuild, zstdStoredFrame } from "../src/lib/buildCode.ts";
 
 const sample = {
   heroId: 25,
@@ -80,4 +80,14 @@ test("imbue target is written as field 5 of the build mod", () => {
   const mod = [0x08, ...varint(84321454), 0x28, ...varint(519124136)];
   const hex = (a) => Buffer.from(a).toString("hex");
   assert.ok(hex(bytes).includes(hex(mod)), "mod with imbue target");
+});
+
+test("a published build goes into the slot the in-game mod overwrites", () => {
+  const mods = [{ itemId: 84321454, annotation: "", imbueId: 519124136 }];
+  const published = { id: 77, name: "Gun build", categories: [{ name: "", optional: false, mods }, { name: "Notes only", optional: true, mods: [] }], abilityChanges: [] };
+  const build = publishedGameBuild({ id: 31, name: "Lash" }, published);
+  // `load_build.js` finds its build by this ending.
+  assert.equal(build.name, "Lash (Deadlock Stats)");
+  assert.deepEqual(build.categories.map((c) => [c.name, c.mods]), [["Items", [{ abilityId: 84321454, annotation: undefined, imbueAbilityId: 519124136 }]]]);
+  assert.equal(publishedGameBuild({ id: 31, name: "Lash" }, { ...published, categories: [] }), null);
 });

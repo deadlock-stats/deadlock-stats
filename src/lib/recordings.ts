@@ -36,6 +36,8 @@ export type Recording = {
 };
 
 export type Limits = { count: number | null; days: number | null; gigabytes: number | null };
+/** The limit that comes with turning recording on for the first time (`with_first_limit` in the backend). */
+export const FIRST_LIMIT_GB = 10;
 export type Cleanup = { count: number; bytes: number };
 export type RecordingSettings = {
   enabled: boolean;

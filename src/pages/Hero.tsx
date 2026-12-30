@@ -5,7 +5,8 @@ import { HeroFocus } from "../components/HeroFocus";
 import { MatchDetail } from "../components/MatchDetail";
 import { fromHistory, MatchTable } from "../components/MatchTable";
 import { PlayerBuilds } from "../components/PlayerBuilds";
-import { AbilityOrderView, ClosestBuilds, CopyBuildButton, RecommendedBuildView } from "../components/RecommendedBuild";
+import { AbilityOrderView, ClosestBuilds, RecommendedBuildView } from "../components/RecommendedBuild";
+import { BuildActions } from "../components/LoadBuild";
 import { Mark, PageTabs, PillTabs, SubjectHead } from "../components/SubjectHead";
 import { TeamPicker, type Teams } from "../components/TeamPicker";
 import { Empty, ErrorNote, HeroIcon, HeroPortrait, Panel, Sample, Skeleton, WinRate } from "../components/ui";
@@ -136,7 +137,7 @@ function BuildTab({ heroId, teams, enemyIds, allyIds, onTeams, filters, heroById
           );
         }}
       >
-        <CopyBuildButton heroId={heroId} enemyIds={enemyIds} filters={filters} />
+        <BuildActions heroId={heroId} enemyIds={enemyIds} filters={filters} />
       </TeamPicker>
       <Panel>
         <RecommendedBuildView heroId={heroId} enemyIds={enemyIds} filters={filters} heroById={heroById} />

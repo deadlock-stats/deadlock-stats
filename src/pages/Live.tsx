@@ -3,7 +3,8 @@ import { AddonsWarning, MissingMod } from "../components/ModNotes";
 import { BuildCard } from "../components/BuildPanel";
 import { FullscreenWarning } from "../components/FullscreenWarning";
 import { LiveSoulsView, TeamSouls } from "../components/LiveSouls";
-import { CopyBuildButton, PasteSteps } from "../components/RecommendedBuild";
+import { LiveMatchesOff } from "../components/LiveMatches";
+import { BuildActions } from "../components/LoadBuild";
 import { HeroPortrait, Icon, PageHeader, Skeleton } from "../components/ui";
 import { call, type GameState } from "../lib/api";
 import { useCurrentHero, useHeroById } from "../lib/assets";
@@ -77,7 +78,7 @@ export function LivePage({ game, onOpenProfile, onOpenBuilds, onSettings }: Prop
             <LiveSoulsView game={game} live={live} />
           </div>
           <div className="page-actions">
-            <CopyBuildButton heroId={hero.id} enemyIds={enemies} filters={defaultFilters} />
+            <BuildActions heroId={hero.id} enemyIds={enemies} filters={defaultFilters} auto />
             {overlayButton}
           </div>
         </div>
@@ -127,7 +128,6 @@ export function LivePage({ game, onOpenProfile, onOpenBuilds, onSettings }: Prop
               </button>
             }
           />
-          {settings && !modInstalled && <PasteSteps />}
         </>
       )}
 
@@ -153,14 +153,16 @@ function NoMatch({ game, missing, onSettings, children }: { game: GameState; mis
         <path d="M87.7 75.4A45.5 45.5 0 0 1 12.3 75.4M9.1 70A45.5 45.5 0 0 1 46.8 4.6M53.2 4.6A45.5 45.5 0 0 1 90.9 70" strokeWidth="4" strokeLinecap="butt" />
         <path d="M22 46C30 57 39 62 50 62S70 57 78 46M50 62v9M36.5 59l-4 8M63.5 59l4 8" strokeWidth="4.5" />
       </svg>
-      {missing ? (
+      {missing === "game" ? (
         <>
-          <h1>{missing === "game" ? "Deadlock not found" : "One step missing"}</h1>
-          <p>{missing === "game" ? "Pick the game folder in Settings." : "Deadlock needs a launch option, so the app can see your match."}</p>
+          <h1>Deadlock not found</h1>
+          <p>Pick the game folder in Settings.</p>
           <button className="btn primary" type="button" onClick={onSettings}>
             Open settings
           </button>
         </>
+      ) : missing === "log" ? (
+        <LiveMatchesOff />
       ) : loading ? (
         <h1>Match loading</h1>
       ) : (

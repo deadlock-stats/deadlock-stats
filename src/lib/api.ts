@@ -189,6 +189,8 @@ export const buildSearchSchema = z.object({
   num_weekly_favorites: optNum,
 }).loose();
 
+export type BuildSearch = z.infer<typeof buildSearchSchema>;
+
 export const mateStatsSchema = z.object({ mate_id: num, wins: num, matches_played: num }).loose();
 export const enemyStatsSchema = z.object({ enemy_id: num, wins: num, matches_played: num }).loose();
 
@@ -532,6 +534,9 @@ export type GameState = {
 export type RosterPlayer = { accountId: number; name: string | null; team: number; heroId: number };
 /** The enemy team as the build loader mod read it from the game's top bar (hero names). */
 export type ModTeam = { enemies: string[]; total: number };
+
+/** The last build on its way into the game's shop (see `autoload.rs`). */
+export type BuildLoad = { id: string | null; phase: "idle" | "waiting" | "loading" | "loaded" | "failed" };
 
 /** The own souls in the running match, from the build loader mod about every five seconds. */
 export type LiveSouls = { clockS: number; souls: number };

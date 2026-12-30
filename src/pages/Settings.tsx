@@ -1,15 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
-import { call, type LaunchStatus, type SettingsView } from "../lib/api";
+import { call, type SettingsView } from "../lib/api";
 import { PageTabs } from "../components/SubjectHead";
 import { ErrorNote, Note, Panel } from "../components/ui";
 import { AddonsWarning } from "../components/ModNotes";
 import { FullscreenWarning } from "../components/FullscreenWarning";
+import { LiveMatchesSwitch } from "../components/LiveMatches";
 import { UninstallDialog } from "../components/UninstallDialog";
 import { RecordingSettingsPanels } from "../components/RecordingSettings";
 import { HotkeyRow, useRun, type PanelProps } from "../components/settingsParts";
 import { errorText } from "../lib/format";
-import { modPresent, settingsViewKey, useSettingsQuery } from "../lib/live";
+import { modPresent, settingsViewKey, useLaunchStatus, useSettingsQuery } from "../lib/live";
 import { FAST_DETAILS_HINT, WINDOWS } from "../lib/platform";
 import { checkForUpdate, installUpdate, useUpdateState } from "../lib/updater";
 import { getVersion } from "@tauri-apps/api/app";
@@ -54,7 +55,7 @@ function BuildLoaderPanel(props: PanelProps) {
           <span>
             Load builds automatically
             <span className="muted small" style={{ display: "block" }}>
-              Off: a button in the shop loads them. Changes need a game restart.
+              Also on Live. Off: “Load in game” loads them.
             </span>
           </span>
         </label>
@@ -103,152 +104,64 @@ export function GameFolderPanel(props: PanelProps) {
       aside={view && <span className={`tag ${found ? "ok" : "missing"}`}>{found ? "found" : "not found"}</span>}
     >
       <div className="stack">
+        {found && <span className="path">{view.effectiveGamePath}</span>}
         <div className="row">
           <button className={`btn${found ? "" : " primary"}`} type="button" disabled={busy || !view} onClick={pick}>
-            Choose folder
+            {found ? "Change" : "Choose folder"}
           </button>
-          <button className="btn" type="button" disabled={busy || !view} onClick={detect}>
-            Detect automatically
-          </button>
+          {found && view.detectedGamePath && view.detectedGamePath !== view.effectiveGamePath && (
+            <button className="btn" type="button" title={view.detectedGamePath} disabled={busy} onClick={detect}>
+              Use the one Steam knows
+            </button>
+          )}
+          {view && !found && (
+            <button className="btn" type="button" disabled={busy} onClick={detect}>
+              Search again
+            </button>
+          )}
         </div>
         {searched && !found && <Note tone="warn">Deadlock was not found. Choose the folder it is installed in.</Note>}
-        {found && (
-          <dl className="kv">
-            {view.detectedGamePath !== view.effectiveGamePath && (
-              <>
-                <dt>Detected</dt>
-                <dd>{view.detectedGamePath ?? "not found"}</dd>
-              </>
-            )}
-            <dt>In use</dt>
-            <dd>{view.effectiveGamePath}</dd>
-            <dt>console.log</dt>
-            <dd>
-              {view.consoleLogPath ?? "–"}{" "}
-              {view.consoleLogPath && (
-                <span className={`tag ${view.consoleLogExists ? "ok" : "missing"}`}>{view.consoleLogExists ? "found" : "missing"}</span>
-              )}
-            </dd>
-          </dl>
+        {view && !found && (
+          <details className="why">
+            <summary>Enter the path</summary>
+            <form
+              className="row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setSearched(false);
+                run("set_game_path", { path });
+              }}
+            >
+              <input
+                className="input wide"
+                value={path}
+                onChange={(e) => setPath(e.target.value)}
+                placeholder={view?.detectedGamePath ?? (WINDOWS ? "…\\steamapps\\common\\Deadlock" : "…/steamapps/common/Deadlock")}
+                aria-label="Game folder"
+              />
+              <button className="btn" type="submit" disabled={busy || !path.trim()}>
+                Save
+              </button>
+            </form>
+          </details>
         )}
-        <details className="why">
-          <summary>Enter the path</summary>
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSearched(false);
-              run("set_game_path", { path });
-            }}
-          >
-            <input
-              className="input wide"
-              value={path}
-              onChange={(e) => setPath(e.target.value)}
-              placeholder={view?.detectedGamePath ?? (WINDOWS ? "…\\steamapps\\common\\Deadlock" : "…/steamapps/common/Deadlock")}
-              aria-label="Game folder"
-            />
-            <button className="btn" type="submit" disabled={busy || !path.trim()}>
-              Save
-            </button>
-          </form>
-        </details>
       </div>
     </Panel>
   );
 }
 
-function CondebugPanel({ view }: { view: SettingsView | null }) {
-  const [status, setStatus] = useState<LaunchStatus | null>(null);
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const load = () => call<LaunchStatus>("get_launch_options").then(setStatus, (e) => setError(errorText(e)));
-  useEffect(() => {
-    load();
-  }, []);
-
-  const add = async () => {
-    setAsking(false);
-    setBusy(true);
-    setError(null);
-    try {
-      setStatus(await call<LaunchStatus>("add_condebug", { closeGame: true }));
-    } catch (e) {
-      setError(errorText(e));
-      load();
-    } finally {
-      setBusy(false);
-    }
-  };
-  // Closing Steam (and Deadlock) needs a yes first; with both closed there is nothing to ask.
-  const start = async () => {
-    const fresh = await call<LaunchStatus>("get_launch_options").catch(() => status);
-    if (fresh) setStatus(fresh);
-    if (fresh?.steamRunning || fresh?.gameRunning) setAsking(true);
-    else add();
-  };
-
-  const set = status?.condebug ?? false;
-  const tag = set ? (
-    <span className="tag ok">set in Steam</span>
-  ) : view?.consoleLogExists ? (
-    <span className="tag">console.log found</span>
-  ) : status ? (
-    <span className="tag missing">not set</span>
-  ) : null;
-
+function LiveMatchesPanel({ view }: { view: SettingsView | null }) {
+  const { status } = useLaunchStatus();
+  const on = status?.condebug || view?.consoleLogExists;
   return (
-    <Panel title="Launch option -condebug" aside={tag}>
+    <Panel title="Live matches" aside={status && <span className={`tag ${on ? "ok" : "missing"}`}>{on ? "on" : "off"}</span>}>
       <div className="stack">
-        <p className="card-intro flat">Without it Live stays empty.</p>
-        {status?.options != null && (
-          <p className="muted small" style={{ margin: 0 }}>
-            Launch options in Steam: {status.options.trim() ? <code>{status.options}</code> : "none"}
-          </p>
-        )}
-        {error && <ErrorNote error={error} />}
-        {!set && asking && status && (
-          <Note tone="warn">
-            <p style={{ margin: "0 0 8px" }}>
-              Steam only keeps the change when it is closed, so Deadlock Stats closes{" "}
-              {status.gameRunning ? (
-                <>
-                  <strong>Deadlock</strong> (a running match is left) and{" "}
-                </>
-              ) : null}
-              <strong>Steam</strong>, adds <code>-condebug</code> and starts Steam again.
-            </p>
-            <div className="row">
-              <button className="btn primary" type="button" onClick={add}>
-                {status.gameRunning ? "Close Deadlock and Steam" : "Close Steam"}
-              </button>
-              <button className="btn" type="button" onClick={() => setAsking(false)}>
-                Cancel
-              </button>
-            </div>
-          </Note>
-        )}
-        {!set && !asking && (
-          <div className="row">
-            <button className="btn primary" type="button" disabled={busy || !status || status.options == null} onClick={start}>
-              {busy ? "Waiting for Steam to close…" : "Add -condebug in Steam"}
-            </button>
-            <button className="btn ghost" type="button" disabled={busy} onClick={load}>
-              Check again
-            </button>
-          </div>
-        )}
-        {status && status.options == null && !set && (
-          <p className="muted small" style={{ margin: 0 }}>
-            No Steam settings for Deadlock found. Start it once from Steam.
-          </p>
-        )}
+        {status && !on && <LiveMatchesSwitch />}
         <details className="why">
-          <summary>By hand</summary>
+          <summary>What it does</summary>
           <p>
-            Steam › Library › right-click Deadlock › Properties › Launch Options, add <code>-condebug</code>, then restart
-            Deadlock. The button does the same and keeps a copy of the file it changes.
+            It adds the launch option <code>-condebug</code> to Deadlock in Steam, and Deadlock then writes the log this app reads. By hand: Steam › Library › right-click Deadlock ›
+            Properties › Launch Options, then restart Deadlock.
           </p>
         </details>
       </div>
@@ -514,7 +427,7 @@ export function SettingsPage({ section, onSection }: { section: SettingsSection;
           <>
             <div className="settings-group">
               <GameFolderPanel {...props} />
-              <CondebugPanel view={view} />
+              <LiveMatchesPanel view={view} />
             </div>
             <BuildLoaderPanel {...props} />
           </>

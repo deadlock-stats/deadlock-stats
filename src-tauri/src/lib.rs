@@ -122,6 +122,26 @@ fn get_mod_team(state: State<'_, AppState>) -> autoload::ModTeam {
     state.autoload.team()
 }
 
+/// How far the last build of this match is on its way into the game.
+#[tauri::command]
+fn get_build_load(state: State<'_, AppState>) -> autoload::LoadStatus {
+    state.autoload.status()
+}
+
+/// "Load in game": the build loader mod puts this build into the shop, now or once the shop opens.
+#[tauri::command]
+fn load_build(state: State<'_, AppState>, id: String, text: String) -> Result<(), String> {
+    check_clipboard_text(&text)?;
+    if state.build_mod.lock().expect("lock").state != ModState::Installed {
+        return Err("The in-game mod is missing or outdated.".into());
+    }
+    if !state.autoload.in_match() {
+        return Err("Builds are loaded during a match.".into());
+    }
+    state.autoload.order(id, text);
+    Ok(())
+}
+
 /// Everyone's souls, level and K/D/A in the running match, from the build loader mod.
 #[tauri::command]
 fn get_live_board(state: State<'_, AppState>) -> Option<board::LiveBoard> {
@@ -439,7 +459,7 @@ async fn set_hotkey(app: AppHandle, state: State<'_, AppState>, id: u32, combo: 
     let status = register_hotkeys(&app, &state.hotkeys, state.auto_overlay.clone(), state.recorder.clone(), &stored);
     *state.hotkey_status.lock().expect("lock") = status;
     // An open overlay shows the hotkey in its title bar.
-    let _ = app.emit("hotkeys-changed", ());
+    let _ = app.emit("settings-changed", ());
     Ok(settings_view(&state))
 }
 
@@ -451,7 +471,7 @@ async fn get_settings(state: State<'_, AppState>) -> Result<SettingsView, ()> {
 
 async fn refresh_build_mod(state: &AppState) -> ModStatus {
     let game = state.game_path.read().await.clone();
-    let status = buildmod::status(game.as_deref(), state.autoload.auto());
+    let status = buildmod::status(game.as_deref());
     *state.build_mod.lock().expect("lock") = status.clone();
     status
 }
@@ -468,7 +488,7 @@ async fn install_build_mod(state: State<'_, AppState>) -> Result<SettingsView, S
 #[tauri::command]
 async fn remove_build_mod(state: State<'_, AppState>) -> Result<SettingsView, String> {
     let game = state.game_path.read().await.clone().ok_or("Deadlock was not found.")?;
-    let status = buildmod::remove(&game, state.autoload.auto())?;
+    let status = buildmod::remove(&game)?;
     *state.build_mod.lock().expect("lock") = status;
     Ok(settings_view(&state))
 }
@@ -481,7 +501,7 @@ async fn uninstall_app(app: AppHandle, state: State<'_, AppState>, delete_data: 
         return Err("Close Deadlock first.".into());
     }
     if let Some(game) = state.game_path.read().await.clone() {
-        *state.build_mod.lock().expect("lock") = buildmod::remove(&game, state.autoload.auto())?;
+        *state.build_mod.lock().expect("lock") = buildmod::remove(&game)?;
     }
     uninstall::start(&uninstaller, delete_data).map_err(|e| format!("The uninstaller did not start: {e}"))?;
     log_line(format_args!("[app] uninstalling, settings {}", if delete_data { "deleted" } else { "kept" }));
@@ -502,11 +522,12 @@ async fn enable_addons(state: State<'_, AppState>) -> Result<SettingsView, Strin
 }
 
 #[tauri::command]
-async fn set_auto_load(state: State<'_, AppState>, enabled: bool) -> Result<SettingsView, String> {
+async fn set_auto_load(app: AppHandle, state: State<'_, AppState>, enabled: bool) -> Result<SettingsView, String> {
     settings::update(&state.config_dir, |s| s.auto_load = Some(enabled))?;
     state.autoload.set_auto(enabled);
-    // The mod shows its shop button only while this is off, so the installed copy changes too: now,
-    // or as soon as Deadlock is closed (`buildmod::keep_current`).
+    let _ = app.emit("settings-changed", ());
+    // It works at once with the mod the game has loaded. The mod's shop button is only there while
+    // this is off, so the installed copy changes too: now, or once Deadlock is closed (`buildmod::keep_current`).
     if let Some(game) = state.game_path.read().await.clone() {
         let result = tauri::async_runtime::spawn_blocking(move || buildmod::update_while_closed(&game, enabled))
             .await
@@ -549,7 +570,7 @@ async fn add_condebug(state: State<'_, AppState>, close_game: bool) -> Result<la
 /// on the clipboard when the mod asks for it, see `autoload`), and `build` for the match details
 /// afterwards, with or without the mod.
 #[tauri::command]
-async fn offer_live_build(state: State<'_, AppState>, text: String, build: RecommendedBuild) -> Result<bool, String> {
+async fn offer_live_build(state: State<'_, AppState>, id: String, text: String, build: RecommendedBuild) -> Result<bool, String> {
     let account_id = state.game_state.read().await.local_account_id;
     let enemies = build.enemy_ids.len();
     state.build_log.recommend(RecommendedBuild { account_id, loaded: false, ..build });
@@ -559,7 +580,7 @@ async fn offer_live_build(state: State<'_, AppState>, text: String, build: Recom
         return Ok(false);
     }
     check_clipboard_text(&text)?;
-    state.autoload.offer(text, enemies);
+    state.autoload.offer(id, text, enemies);
     Ok(true)
 }
 
@@ -711,6 +732,7 @@ async fn set_recording_settings(app: AppHandle, state: State<'_, AppState>, sett
         return Err("This folder does not exist.".into());
     }
     let old = state.recorder.settings();
+    let settings = if settings.enabled && !old.enabled { settings.with_first_limit(state.recorder.library.has_recordings()) } else { settings };
     let stored = settings::update(&state.config_dir, |s| s.recording = settings.clone())?;
     if (old.enabled, &old.hotkey_mark) != (settings.enabled, &settings.hotkey_mark) {
         let status = register_hotkeys(&app, &state.hotkeys, state.auto_overlay.clone(), state.recorder.clone(), &stored);
@@ -906,9 +928,12 @@ pub fn run() {
             let perf_overlay = auto_overlay.clone();
             let autoload = Arc::new(AutoLoad::default());
             autoload.set_auto(stored.auto_load());
+            let load_handle = app.handle().clone();
+            autoload.on_status(move |status| {
+                let _ = load_handle.emit("build-load", status);
+            });
             let build_mod = Arc::new(std::sync::Mutex::new(buildmod::status(
                 game_path.try_read().ok().and_then(|p| p.clone()).as_deref(),
-                stored.auto_load(),
             )));
             let mod_autoload = autoload.clone();
             tauri::async_runtime::spawn(buildmod::keep_current(game_path.clone(), build_mod.clone(), move || mod_autoload.auto()));
@@ -1007,7 +1032,7 @@ pub fn run() {
                         }
                         return;
                     }
-                    if line.contains("[DeadlockStats] done ok") {
+                    if line.contains("[DeadlockStats] done ok") && !line_autoload.loads_other() {
                         line_builds.loaded();
                     }
                     let game = team_game.try_read().ok().and_then(|p| p.clone());
@@ -1108,6 +1133,8 @@ pub fn run() {
             uninstall_app,
             enable_addons,
             offer_live_build,
+            load_build,
+            get_build_load,
             open_overlay,
             get_recorder_state,
             list_recordings,

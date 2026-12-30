@@ -360,7 +360,7 @@ export function RecordingPlayer({
           <span className="recording-tools">
             {match && (
               <button type="button" className="btn tiny" aria-pressed={fitting} onClick={() => setFitting(!fitting)}>
-                Moments off?
+                Fix timing
               </button>
             )}
             <button type="button" className="btn tiny" title="M" onClick={mark}>

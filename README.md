@@ -26,7 +26,7 @@ A free, open source companion app for Windows and Linux.
 
 - **Live match:** both teams with rank, win rate and KDA on their hero, the most dangerous enemies first.
 - **A build for this match:** items for lane, mid game and late game, counters against the enemy team, and the skill order.
-- **Straight into the game:** the in-game mod loads the build in the shop for you. Or copy it and paste it yourself.
+- **Straight into the game:** the in-game mod loads the build in the shop for you, or any published build with one click. Or copy it and paste it yourself.
 - **Overlay:** both teams, your build, everyone's souls, and how you are doing against your rank, on top of the game. It opens when a match starts and hides when you leave Deadlock.
 - **Performance:** a grade from S+ to D, what you are good at and what to work on, against players of your rank, on each hero and in each phase of a match.
 - **Player tags:** see at a glance who is on a losing streak, dies early, plays one hero only or queued as a duo or trio, in your match and on every profile.
@@ -101,7 +101,7 @@ Anything missing here? Ask on [Discord](https://discord.gg/Wf2VBpGdZR).
 <details>
 <summary><strong>The Live page stays empty during a match.</strong></summary>
 
-Check in Settings that `-condebug` is set and the game folder is right, then restart Deadlock.
+Check in Settings, under Game, that "Live matches" is on and the game folder is found, then restart Deadlock.
 </details>
 
 <details>
@@ -119,7 +119,7 @@ Click "Copy build", then in the game: shop → Browse builds → Create new buil
 <details>
 <summary><strong>What does the in-game mod do with my clipboard?</strong></summary>
 
-Deadlock only accepts builds from the clipboard, so the app borrows it for a moment and then puts back what you had copied. On Linux it can only restore text, so it loads no build while an image or files are on the clipboard.
+Deadlock only accepts builds from the clipboard, so the app borrows it for a moment and then puts back what you had copied. While the shop is open, the mod checks the clipboard for the app's signal; anything else it finds there is ignored. On Linux it can only restore text, so it loads no build while an image or files are on the clipboard.
 </details>
 
 <details>
@@ -137,7 +137,7 @@ On some Windows PCs, a Windows feature called MPO causes this. Turn on "Fix stut
 <details>
 <summary><strong>Does recording cost FPS?</strong></summary>
 
-About 3 % in our test on an RX 6600 XT with the graphics card at its limit, and nothing with an FPS cap. That was measured with a test program, not in Deadlock yet. A match takes about 3 GB; Settings can delete old recordings for you.
+About 3 % in our test on an RX 6600 XT with the graphics card at its limit, and nothing with an FPS cap. That was measured with a test program, not in Deadlock yet. A match takes about 3 GB. By default the app keeps the newest 10 GB and deletes older recordings; you can change that in Settings.
 </details>
 
 <details>

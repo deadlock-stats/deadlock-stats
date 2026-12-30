@@ -317,6 +317,9 @@ main > * + .note { margin-top: 16px; }
 .hotkey-row { display: flex; gap: 10px; align-items: center; }
 .btn.hotkey { min-width: 132px; justify-content: center; font-variant-numeric: tabular-nums; }
 .btn.hotkey.listening { border-color: var(--gold); color: var(--gold); }
+.switch { display: inline-flex; gap: 8px; align-items: center; min-height: 34px; margin-right: 4px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.switch input { appearance: none; flex: none; width: 34px; height: 20px; margin: 0; border-radius: 10px; background: radial-gradient(circle at 10px 50%, var(--text) 6px, #0000 6.5px) var(--line-strong); cursor: inherit; }
+.switch input:checked { background: radial-gradient(circle at 24px 50%, var(--gold-ink) 6px, #0000 6.5px) var(--gold); }
 .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .check input { flex: none; margin-top: 3px; width: 16px; height: 16px; }
 
@@ -510,11 +513,11 @@ tr.selected td { background: var(--gold-soft); }
 .live-hero-text { display: flex; flex-direction: column; gap: 6px; flex: 1 1 260px; }
 .live-hero h1 { margin: 0; font-family: var(--font-display); font-size: 34px; font-weight: 750; letter-spacing: 0.01em; line-height: 1.05; }
 .live-hero .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.live-hero .page-actions { margin-left: auto; }
+.live-hero .page-actions { margin-left: auto; align-items: flex-start; }
 .live-idle { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100vh - 150px); text-align: center; color: var(--faint); }
 .live-idle h1 { margin: 22px 0 0; font-family: var(--font-display); font-size: 32px; font-weight: 750; letter-spacing: 0.01em; line-height: 1.1; color: var(--text); }
 .live-idle p { margin: 6px 0 0; color: var(--muted); }
-.live-idle .btn { margin-top: 20px; }
+.live-idle > .btn, .live-idle > .stack { margin-top: 20px; }
 
 /* ---------- Builds ---------- */
 .build-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
@@ -527,6 +530,9 @@ tr.selected td { background: var(--gold-soft); }
 .build-section + .build-section { margin-top: 14px; }
 .build-section.ahead .col-head { border-bottom-color: color-mix(in srgb, var(--gold) 45%, transparent); }
 .btn.copy-main { min-width: 150px; max-width: 100%; }
+/* What to do with a copied build stands below its buttons. */
+.build-actions { display: inline-flex; flex-direction: column; gap: 6px; }
+.path { overflow-wrap: anywhere; }
 .build-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px; align-items: center; padding: 5px; border-radius: var(--r-ctl); }
 .build-item:hover { background: var(--panel-2); }
 .build-item-text { display: flex; flex-direction: column; min-width: 0; }
@@ -586,7 +592,9 @@ tr.selected td { background: var(--gold-soft); }
 .pairing.few { opacity: 0.55; }
 .slots { display: flex; gap: 4px; }
 .slot { display: inline-block; border-radius: var(--r-sm); border: 1px dashed var(--line-strong); background: transparent; padding: 0; flex: none; }
-.slot.filled { border: 0; cursor: pointer; }
+button.slot { cursor: pointer; }
+button.slot:hover { border-color: var(--gold); }
+.slot.filled { border: 0; }
 .hero-grid { display: grid; grid-template-columns: repeat(auto-fill, 46px); gap: 5px; }
 .hero-grid .hero-pick { padding: 2px; border: 2px solid transparent; border-radius: 8px; }
 .hero-grid .hero-pick:hover { border-color: var(--line-strong); }

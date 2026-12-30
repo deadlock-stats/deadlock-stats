@@ -24,7 +24,7 @@ const settings: Record<string, unknown> = {
   consoleLogPath: "C:\\Steam\\steamapps\\common\\Deadlock\\game\\citadel\\console.log", consoleLogExists: true, apiKey: null, reportMatches: true,
   buildMod: { state: "installed", file: "pak01_dir.vpk", addons: "enabled" }, autoLoad: false, autoOverlay: true, gameFullscreen: false, mpo: { off: false, needsRestart: false },
   hotkeyOverlay: "Ctrl+Shift+O", hotkeyOverlayClose: "Ctrl+Shift+X", hotkeys: [],
-  recording: { enabled: false, maxHeight: 1080, fps: 60, mbit: 12, sound: "game", microphone: false, overlayInVideo: false, hotkeyMark: "F9", folder: null, limits: { count: null, days: 14, gigabytes: 50 } },
+  recording: { enabled: false, maxHeight: 1080, fps: 60, mbit: 12, sound: "game", microphone: false, overlayInVideo: false, hotkeyMark: "F9", folder: null, limits: { count: null, days: null, gigabytes: 10 } },
   recordingFolder: "C:\\Videos\\Deadlock Stats", autostart: false, autoUpdate: true, background: true, showLive: true, setupDone: true, canUninstall: true,
 };
 const change = (patch: Record<string, unknown>) => ({ ...Object.assign(settings, patch) });
@@ -40,6 +40,18 @@ function toggleOverlay() {
   frame.allow = "clipboard-write";
   frame.style.cssText = "position:fixed;right:18px;top:52px;width:440px;height:560px;max-height:calc(100% - 70px);border:0;border-radius:10px;box-shadow:0 0 0 1px #4d453d,0 24px 60px #000c;z-index:50;color-scheme:dark";
   document.body.append(frame);
+}
+
+/** A build on its way into the shop, which "opens" by itself here. */
+let buildLoad = { id: null as string | null, phase: "idle" };
+function loadBuild(id: string) {
+  const step = (phase: string) => {
+    buildLoad = { id, phase };
+    void emit("build-load", buildLoad);
+  };
+  step("waiting");
+  window.setTimeout(step, 1800, "loading");
+  window.setTimeout(step, 2800, "loaded");
 }
 
 /** Everyone's values, growing with the match like the own souls below. */
@@ -73,6 +85,8 @@ mockIPC(
       case "recommended_build": case "kept_board": return null;
       case "refresh_profile": return { historySynced: true, historyWaitMin: null };
       case "get_launch_options": case "add_condebug": return { accountId: OWN, options: "-condebug", condebug: true, steamRunning: true, gameRunning: true };
+      case "get_build_load": return buildLoad;
+      case "load_build": return loadBuild(String(a.id));
       case "set_auto_load": return change({ autoLoad: a.enabled });
       case "set_auto_overlay": return change({ autoOverlay: a.enabled });
       case "set_auto_update": return change({ autoUpdate: a.enabled });

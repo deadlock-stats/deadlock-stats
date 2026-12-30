@@ -2,7 +2,7 @@
 // Deadlock Stats packs it into a mod and installs it from its settings page (src-tauri/src/buildmod.rs).
 //
 // Panorama cannot reach the network, and the game takes a build only from the clipboard, so
-// the two talk like this: the script logs "[DeadlockStats] want build (auto|button)" to console.log, which
+// the two talk like this: the script logs "[DeadlockStats] want build (auto|button|app)" to console.log, which
 // Deadlock Stats reads; Deadlock Stats puts the build on the clipboard; the script sees it there (through
 // a hidden TextEntry), presses the game's own buttons (it fires the same events they fire):
 // edit or create a build, Paste, Save, and logs "[DeadlockStats] done ok" or "done failed".
@@ -17,10 +17,15 @@
 //   on screen then, and the closed shop may still show the previous hero's builds (tested in v4/v5).
 // - The button is only there while automatic loading is off. It does the same; when Deadlock Stats does not answer, it uses a build code that is
 //   already on the clipboard (copied by hand).
+// - From the app: "Load in game" in Deadlock Stats works with automatic loading on or off. The script logs
+//   "[DeadlockStats] shop opened" and "shop closed"; with the shop open Deadlock Stats puts
+//   APP_SIGNAL on the clipboard, and the script then asks for the build as above (see watchApp).
 // - The enemy team: the script reads the hero names of the enemy team from the top bar and logs
 //   "[DeadlockStats] enemies 6/6: Abrams, Haze, ..." (hero names only, never player names), so
 //   Deadlock Stats can add counter items before the first purchase. A shop that opens before the
 //   build is ready waits up to AUTO_WAIT_S and says so next to the button.
+// - Automatic loading turned off while the game runs: Deadlock Stats answers "want build (auto)" with
+//   APP_OFF, and the script stops asking for this match.
 // - The player's own souls from the top bar, logged as "[DeadlockStats] souls <clock> <text>" for
 //   the overlay's comparison with the player's rank (see watchSouls).
 // - Everyone's souls, level and K/D/A from the top bar, logged every five seconds as
@@ -35,7 +40,7 @@
 "use strict";
 
 var TAG = "[DeadlockStats]";
-var VERSION = "33";
+var VERSION = "34";
 var AUTO = true;                      // buildmod.rs packs false here when automatic loading is off
 var RETRY_S = [2];                    // pause after the 1st, 2nd, ... failed automatic try; the last repeats
 var AUTO_TICK_S = 0.1;
@@ -43,6 +48,8 @@ var WANT_WAIT_S = 5;                  // how long Deadlock Stats gets to put the
 var AUTO_WAIT_S = 30;                 // ... with the shop open, while Deadlock Stats still works out the counters
 var TEAM_LOG_S = 30;                  // the enemy list is logged when it changes, and again this often
 var BUSY_MS = 45000;
+var APP_SIGNAL = "deadlock-stats:load-build";   // autoload.rs writes the same text
+var APP_OFF = "deadlock-stats:auto-off";        // and this one, when the player turned automatic loading off
 var start = $.GetContextPanel();
 
 function msg(s) { $.Msg(TAG + " " + s); }
@@ -234,13 +241,14 @@ function busy() { return Date.now() - (Number(shared("busy")) || 0) < BUSY_MS; }
 function finish(ok, reason) {
     shared("busy", "0");
     if (ok) shared("loaded_match", matchStart());
-    status(ok ? "Deadlock Stats build loaded" : "Deadlock Stats: " + reason);
+    status(ok ? "Deadlock Stats build loaded" : reason === TURNED_OFF ? "" : "Deadlock Stats: " + reason);
     msg("done " + (ok ? "ok" : "failed") + ": " + reason + " | selected '" + selectedName() + "' editing=" + editing());
 }
 
 // ---------------------------------------------------------------- the clipboard
 
 var clipBox = null;
+var CLIP_MAX = 60000;                 // a build code has about 22,000 at most
 
 // The clipboard's text, read by pasting it into a hidden TextEntry ("" when it holds no text).
 function clipboardText() {
@@ -253,6 +261,7 @@ function clipboardText() {
             clipBox.hittest = false;
         }
         var entry = $.CreatePanel("TextEntry", clipBox, "");
+        if (entry.SetMaxChars) entry.SetMaxChars(CLIP_MAX);
         entry.text = "";
         $.DispatchEvent("TextEntryInsertFromClipboard", entry);
         var text = String(entry.text || "");
@@ -271,6 +280,7 @@ function isBuildCode(text) { return /^[A-Za-z0-9+\/]{40,}={0,2}$/.test(String(te
 // a build code is there, next(false, reason) when none came.
 // While it waits the load stays busy, and the shop button only asks Deadlock Stats again.
 var waiting = false;
+var TURNED_OFF = "automatic loading is off";
 
 function requestBuild(why, seconds, next, stillWanted) {
     var before = clipboardText();
@@ -283,6 +293,12 @@ function requestBuild(why, seconds, next, stillWanted) {
         if (stillWanted && !stillWanted()) { waiting = false; next(false, "the shop was closed"); return; }
         shared("busy", Date.now());
         var now = clipboardText();
+        if (now.trim() === APP_OFF) {
+            waiting = false;
+            shared("auto_off", matchStart());
+            next(false, TURNED_OFF);
+            return;
+        }
         if (now !== before && isBuildCode(now)) { waiting = false; next(true, "Deadlock Stats"); return; }
         if (waited >= seconds * 1000) {
             waiting = false;
@@ -448,10 +464,11 @@ function load(why, seconds) {
     shared("busy", Date.now());
     msg("load (" + why + "): selected '" + selectedName() + "' editing=" + editing());
     status("Deadlock Stats: waiting for the build ...");
-    // An automatic load only runs while the shop is open: closed, the editor would open mid-game.
-    var shopStays = why === "auto" ? function () { return shopOpen() !== false; } : null;
+    // A load nobody clicked for in the shop only runs while the shop is open: closed, the editor would open mid-game.
+    var shopStays = why !== "button" ? function () { return shopOpen() !== false; } : null;
 
-    // The build request and the build list run at the same time; edit once both are done.
+    // The build request and the build list run at the same time; edit once both are done. An automatic
+    // load touches the list only after the answer, which may be that automatic loading is off.
     var got = null;
     var own;                          // see selectOwn: true, false or null
     var left = 2;
@@ -464,14 +481,24 @@ function load(why, seconds) {
         if (own === null) { finish(false, "the Deadlock Stats build could not be selected"); return; }
         edit(own);
     }
-    requestBuild(why, seconds, function (ok, source) { got = { ok: ok, source: source }; both(); }, shopStays);
-    if (editing() || (isOwnBuild(selectedName()) && !isOutdated(selectedName()))) {
-        // Already on the Deadlock Stats build: no need for the list.
-        own = isOwnBuild(selectedName());
-        both();
-    } else {
-        selectOwn(function (state) { own = state; both(); });
+    function select() {
+        if (editing() || (isOwnBuild(selectedName()) && !isOutdated(selectedName()))) {
+            // Already on the Deadlock Stats build: no need for the list.
+            own = isOwnBuild(selectedName());
+            both();
+        } else {
+            selectOwn(function (state) { own = state; both(); });
+        }
     }
+    requestBuild(why, seconds, function (ok, source) {
+        got = { ok: ok, source: source };
+        if (why === "auto") {
+            if (ok) select();
+            else left = 1;
+        }
+        both();
+    }, shopStays);
+    if (why !== "auto") select();
 }
 
 // ---------------------------------------------------------------- button and automatic load
@@ -514,6 +541,38 @@ function status(text) {
         if (anchor) bar.MoveChildBefore(lbl, anchor);
     }
     lbl.text = text;
+}
+
+// ---------------------------------------------------------------- "Load in game" in the app
+
+// This shop on screen, by its own panel: shop() searches the whole HUD every few seconds.
+function onScreen() {
+    var open = false;
+    for (var p = start; p; p = p.GetParent()) {
+        if (!p.visible) return false;
+        if (p.BHasClass("gShopOpen")) open = true;
+    }
+    return open;
+}
+
+// Looks for the app's signal once per second while the shop is open. Anything else on the
+// clipboard is neither used nor logged. A read that costs a frame (a slow clipboard) makes the next ones rarer.
+var APP_EVERY_MS = 1000;
+var APP_SLOW_MS = 10000;
+var appShop = false;
+var appNext = 0;
+
+function watchApp(now) {
+    var open = onScreen();
+    if (open !== appShop) {
+        appShop = open;
+        appNext = 0;
+        msg(open ? "shop opened" : "shop closed");
+    }
+    if (!open || now < appNext || busy()) return;
+    var signal = clipboardText().trim() === APP_SIGNAL;
+    appNext = now + (Date.now() - now > 4 ? APP_SLOW_MS : APP_EVERY_MS);
+    if (signal && !editing()) load("app", WANT_WAIT_S);
 }
 
 // ---------------------------------------------------------------- the enemy team
@@ -713,7 +772,7 @@ function shopOpen() {
 // RETRY_S[fails - 1] seconds (the last value repeats).
 function autoDue() {
     var started = matchStart();
-    if (!started || sameMatch(Number(shared("loaded_match")), started)) return false;
+    if (!started || sameMatch(Number(shared("loaded_match")), started) || sameMatch(Number(shared("auto_off")), started)) return false;
     if (!sameMatch(Number(shared("auto_match")), started)) {
         shared("auto_match", started);
         shared("auto_fails", 0);
@@ -984,7 +1043,8 @@ function tick() {
         resultAt = now;
         try { watchResult(now); } catch (e) { msg("reading the result failed: " + e); }
     }
-    // The shop is only looked at while a build still has to be loaded for this match.
+    try { watchApp(Date.now()); } catch (e) { msg("looking for the app's signal failed: " + e); }
+    // The shop is only searched while a build still has to be loaded for this match.
     if (!AUTO || busy() || !autoDue()) return;
     var shown = shopOpen();
     if (shown === false || !selectedName() || editing()) return;

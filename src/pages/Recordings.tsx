@@ -1,15 +1,16 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { SuggestedClip } from "../components/Highlights";
 import { RecordingCard } from "../components/RecordingCard";
 import { RecordingPlayer, type MatchChoice } from "../components/RecordingPlayer";
 import { PageTabs } from "../components/SubjectHead";
 import { Empty, ErrorNote, Icon, Note, PageHeader, Skeleton } from "../components/ui";
-import { call, type Hero } from "../lib/api";
+import { call, type Hero, type SettingsView } from "../lib/api";
 import { heroByCodename, useHeroById, useHeroes } from "../lib/assets";
 import { errorText, timeAgo } from "../lib/format";
-import { useMatchHistory, useSettingsView } from "../lib/live";
+import { settingsViewKey, useMatchHistory, useSettingsView } from "../lib/live";
 import { changeRecording, usePictures, useRecorderState, useRecordings, useSuggestions } from "../lib/recordingData";
-import { dayLabel, fileSize, matchOf, shiftFor, type Recording } from "../lib/recordings";
+import { dayLabel, FIRST_LIMIT_GB, fileSize, matchOf, shiftFor, type Recording } from "../lib/recordings";
 
 const KINDS: Record<Recording["kind"], string> = { recording: "Match", clip: "Clip", added: "Added" };
 const TABS = [
@@ -27,6 +28,7 @@ export function RecordingsPage({ ownAccountId, open, onOpen, onSettings }: Props
   const { list, refresh } = useRecordings();
   const recorder = useRecorderState();
   const settings = useSettingsView();
+  const client = useQueryClient();
   const heroes = useHeroes();
   const heroById = useHeroById();
   const history = useMatchHistory(ownAccountId);
@@ -62,6 +64,14 @@ export function RecordingsPage({ ownAccountId, open, onOpen, onSettings }: Props
       const found = added.matchId == null ? matchOf(added, history.data ?? []) : null;
       if (found) await changeRecording(added.id, { matchId: found.match_id });
       onOpen({ id: added.id });
+    });
+  const recording = settings?.recording;
+  const limits = recording?.limits;
+  // Before the first recording the backend adds a limit; later ones are the player's own.
+  const limitGb = limits?.gigabytes ?? (limits && !limits.count && !limits.days && !all.some((v) => v.kind === "recording") ? FIRST_LIMIT_GB : null);
+  const turnOn = () =>
+    attempt(async () => {
+      client.setQueryData(settingsViewKey, await call<SettingsView>("set_recording_settings", { settings: { ...recording, enabled: true } }));
     });
   const remove = (v: Recording) =>
     attempt(async () => {
@@ -168,15 +178,20 @@ export function RecordingsPage({ ownAccountId, open, onOpen, onSettings }: Props
     <>
       <PageHeader
         title="Recordings"
-        subtitle={recorder?.phase === "recording" ? "Recording this match" : settings ? (on ? "The next match is recorded" : "Recording is off") : undefined}
+        subtitle={recorder?.phase === "recording" ? "Recording this match" : settings ? (on ? "The next match is recorded" : `Recording is off${limitGb ? ` · keeps the newest ${limitGb} GB` : ""}`) : undefined}
         actions={
           <>
             <button type="button" className="btn" onClick={add}>
               Add a video
             </button>
-            <button type="button" className={`btn${settings && !on ? " primary" : ""}`} onClick={onSettings}>
-              {settings && !on ? "Set up recording" : "Settings"}
+            <button type="button" className="btn" onClick={onSettings}>
+              Settings
             </button>
+            {settings && !on && (
+              <button type="button" className="btn primary" onClick={turnOn}>
+                Record my matches
+              </button>
+            )}
           </>
         }
       />

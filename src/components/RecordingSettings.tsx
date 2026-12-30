@@ -3,7 +3,7 @@ import { call } from "../lib/api";
 import { errorText } from "../lib/format";
 import { LINUX } from "../lib/platform";
 import { useRecorderState } from "../lib/recordingData";
-import { fileSize, recordingBytes, type Cleanup, type Limits, type RecordingSettings } from "../lib/recordings";
+import { FIRST_LIMIT_GB, fileSize, recordingBytes, type Cleanup, type Limits, type RecordingSettings } from "../lib/recordings";
 import { HotkeyRow, useRun, type PanelProps } from "./settingsParts";
 import { Note, Panel } from "./ui";
 
@@ -179,7 +179,7 @@ function MarkerPanel(props: PanelProps) {
 const RULES = [
   { key: "count", before: "Keep the last", after: "recordings", start: 20 },
   { key: "days", before: "Delete after", after: "days", start: 14 },
-  { key: "gigabytes", before: "Use at most", after: "GB", start: 100 },
+  { key: "gigabytes", before: "Use at most", after: "GB", start: FIRST_LIMIT_GB },
 ] as const;
 
 /** One limit: a switch and its number, which counts once the field is left. */

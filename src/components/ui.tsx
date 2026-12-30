@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Hero, Item, Rank } from "../lib/api";
 import { call } from "../lib/api";
 import { rankImage, rankLabel } from "../lib/assets";
@@ -96,6 +96,7 @@ const ICONS = {
   settings:
     "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z",
   copy: "M9 9h10v11H9zM5 15V4h10",
+  load: "M12 4v11M7.5 10.5L12 15l4.5-4.5M4 16v4h16v-4",
   check: "M5 12.5l4.5 4.5L19 7.5",
   globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18",
   external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
@@ -262,24 +263,6 @@ export async function copyText(text: string): Promise<string | null> {
   } catch (e) {
     return errorText(e);
   }
-}
-
-/** A small button that copies a build ID and says so for two seconds. */
-export function CopyIdButton({ id, label }: { id: number; label?: string }) {
-  const [copied, setCopied] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const copy = async () => {
-    const failed = await copyText(String(id));
-    setError(failed);
-    setCopied(!failed);
-    if (!failed) window.setTimeout(() => setCopied(false), 2000);
-  };
-  return (
-    <button className="btn tiny" type="button" onClick={copy} title={error ?? "Copy the build ID"}>
-      <Icon name={copied ? "check" : error ? "alert" : "copy"} size={13} />
-      {copied ? "Copied" : error ? "Copy failed" : (label ?? <span className="num">{id}</span>)}
-    </button>
-  );
 }
 
 /** One player's win rate over fewer games is mostly luck. */

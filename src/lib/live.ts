@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { z } from "zod";
 import {
+  type BuildLoad,
   ApiCallError,
   apiGet,
   bulkMatchSchema,
@@ -94,6 +95,7 @@ export function useLaunchStatus() {
   const query = useQuery({ queryKey: launchStatusKey, queryFn: launchStatus, staleTime: 0, refetchOnWindowFocus: true });
   return {
     status: query.data ?? null,
+    error: query.error,
     refresh: () => client.fetchQuery({ queryKey: launchStatusKey, queryFn: launchStatus, staleTime: 0 }),
     store: (status: LaunchStatus) => client.setQueryData(launchStatusKey, status),
   };
@@ -110,6 +112,11 @@ export function useOwnAccountId(): number | null {
 /** The enemy team from the build loader mod, read in game; empty until the mod reports it. */
 export function useModTeam(): ModTeam | null {
   return useBackendValue<ModTeam>("get_mod_team", "mod-team");
+}
+
+/** How far the last build of this match is on its way into the shop. */
+export function useBuildLoad(): BuildLoad | null {
+  return useBackendValue<BuildLoad>("get_build_load", "build-load");
 }
 
 /** Everyone's souls, level and K/D/A from the build loader mod; null outside a match and without the mod. */

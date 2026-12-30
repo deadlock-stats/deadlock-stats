@@ -5,7 +5,7 @@ import { useCurrentHero } from "../lib/assets";
 import { defaultFilters } from "../lib/filters";
 import { useMatchTeams } from "../lib/enemies";
 import { isMatchPhase } from "../lib/live";
-import { useGameBuildCode } from "./RecommendedBuild";
+import { ownBuildId, useGameBuildCode } from "../lib/gameBuild";
 
 /** How long to wait for the enemy team before the build goes out without counters. */
 const TEAM_WAIT_MS = 90_000;
@@ -55,7 +55,7 @@ function Offer({ matchId, heroId, enemyIds }: BuildProps) {
       enemyIds,
       sections: BUILD_SECTIONS.map(({ id }) => ({ id, items: build[id].map((e) => e.item.id) })),
     };
-    call("offer_live_build", { text: code, build: record }).catch(() => {
+    call("offer_live_build", { id: ownBuildId(heroId, enemyIds, defaultFilters), text: code, build: record }).catch(() => {
       sent.current = before;
     });
   }, [build, code, countersPending, countersError, matchId, heroId, enemyIds]);

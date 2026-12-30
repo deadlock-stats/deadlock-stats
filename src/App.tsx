@@ -9,7 +9,7 @@ import { TitleBar } from "./components/TitleBar";
 import { Icon, LogoMark, type IconName } from "./components/ui";
 import { usePreloadedBuilds } from "./lib/builds";
 import { useRecorderState } from "./lib/recordingData";
-import { phaseText, useFrequentHeroes, useGameState, useOwnAccountId, useSettingsQuery, useTauriEvent } from "./lib/live";
+import { isMatchPhase, phaseText, useFrequentHeroes, useGameState, useOwnAccountId, useSettingsQuery, useTauriEvent } from "./lib/live";
 import { defaultFilters, type Filters } from "./lib/filters";
 import { closeTo, goAhead, goBack, goOut, goTo, startTrail } from "./lib/trail";
 import { LivePage, type BuildPreset } from "./pages/Live";
@@ -95,6 +95,7 @@ export function App() {
 /** The setup on the first start (and when Settings asks for it), the app after that. */
 function FirstStart() {
   const settings = useSettingsQuery();
+  const game = useGameState();
   // Set once the setup is asked for again or finished; until then the stored flag decides.
   const [forced, setForced] = useState<boolean | null>(null);
   useEffect(() => {
@@ -102,7 +103,7 @@ function FirstStart() {
     window.addEventListener("deadlock-stats:setup", again);
     return () => window.removeEventListener("deadlock-stats:setup", again);
   }, []);
-  if (forced == null && settings.isPending) return null;
+  if (forced == null && (settings.isPending || game == null)) return null;
   const setup = forced ?? (settings.data ? !settings.data.setupDone : false);
   if (setup) {
     return (
@@ -114,8 +115,8 @@ function FirstStart() {
       </div>
     );
   }
-  // Straight from the setup, the own profile: there is something to see without a match.
-  return <MainWindow start={forced === false ? "profile" : "live"} />;
+  // Without a match there is something to see on the own profile, and nothing on Live.
+  return <MainWindow start={isMatchPhase(game) ? "live" : "profile"} />;
 }
 
 function MainWindow({ start }: { start: PageId }) {
@@ -206,7 +207,7 @@ function MainWindow({ start }: { start: PageId }) {
     return () => window.removeEventListener("mouseup", onMouse);
   }, [trail]);
 
-  const status = game == null ? "Waiting for the game log" : phaseText[game.phase];
+  const status = game == null ? "Waiting for Deadlock" : phaseText[game.phase];
   const running = game != null && game.phase !== "NotRunning";
 
   return (

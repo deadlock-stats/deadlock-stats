@@ -2,6 +2,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { z } from "zod";
 import {
+  type BuildSearch,
   abilityTreeNodeSchema,
   apiGet,
   buildSearchSchema,
@@ -210,6 +211,19 @@ export type CommunityBuild = {
 /** Average badge of both teams from which a match counts as high elo: Phantom 1. */
 export const HIGH_ELO_BADGE = 91;
 
+/** Items and skill order of a published build. */
+function contents(build: BuildSearch["hero_build"] | undefined): Pick<CommunityBuild, "categories" | "abilityChanges"> {
+  return {
+    categories: (build?.details?.mod_categories ?? []).map((c) => ({
+      name: c.name?.trim() ?? "",
+      description: c.description?.trim() ?? "",
+      optional: c.optional === true,
+      mods: (c.mods ?? []).map((m) => ({ itemId: m.ability_id, annotation: m.annotation?.trim() ?? "", imbueId: m.imbue_target_ability_id ?? null })),
+    })),
+    abilityChanges: (build?.details?.ability_order?.currency_changes ?? []).map((c) => ({ abilityId: c.ability_id, currencyType: c.currency_type, delta: c.delta })),
+  };
+}
+
 /**
  * The most successful in-game builds for a hero, with their names and items. With
  * `highElo`, only matches from Phantom up count; there are fewer of those, so the window
@@ -250,12 +264,7 @@ export function useCommunityBuilds(heroId: number | null, highElo = false) {
   const builds: CommunityBuild[] = top.map((r, i) => {
     const entry = details[i]?.data?.[0];
     const build = entry?.hero_build;
-    const categories: CommunityBuildCategory[] = (build?.details?.mod_categories ?? []).map((c) => ({
-      name: c.name?.trim() ?? "",
-      description: c.description?.trim() ?? "",
-      optional: c.optional === true,
-      mods: (c.mods ?? []).map((m) => ({ itemId: m.ability_id, annotation: m.annotation?.trim() ?? "", imbueId: m.imbue_target_ability_id ?? null })),
-    }));
+    const { categories, abilityChanges } = contents(build);
     const itemIds = categories.flatMap((c) => c.mods.map((m) => m.itemId));
     return {
       id: r.hero_build_id,
@@ -271,11 +280,7 @@ export function useCommunityBuilds(heroId: number | null, highElo = false) {
       updatedAt: build?.last_updated_timestamp ?? null,
       favorites: entry?.num_favorites ?? null,
       categories,
-      abilityChanges: (build?.details?.ability_order?.currency_changes ?? []).map((c) => ({
-        abilityId: c.ability_id,
-        currencyType: c.currency_type,
-        delta: c.delta,
-      })),
+      abilityChanges,
     };
   });
   return {
@@ -317,7 +322,8 @@ export type ClosestBuild = {
   weeklyFavorites: number | null;
   winRate: number | null;
   matches: number;
-  categories: { name: string; itemIds: number[] }[];
+  categories: CommunityBuildCategory[];
+  abilityChanges: CommunityBuild["abilityChanges"];
   missing: number[];
 };
 
@@ -366,11 +372,8 @@ export function useClosestBuilds(heroId: number | null, rec: RecommendedBuild | 
     return search.data
       .map((b) => {
         const hb = b.hero_build;
-        const categories = (hb.details?.mod_categories ?? []).map((c) => ({
-          name: (c.name ?? "").replace(/^#?Citadel_HeroBuilds_/, ""),
-          itemIds: [...new Set((c.mods ?? []).map((m) => m.ability_id))],
-        }));
-        const items = new Set(categories.flatMap((c) => c.itemIds));
+        const { categories, abilityChanges } = contents(hb);
+        const items = new Set(categories.flatMap((c) => c.mods.map((m) => m.itemId)));
         let covered = 0;
         let hits = 0;
         for (const [id, w] of weights) {
@@ -390,7 +393,8 @@ export function useClosestBuilds(heroId: number | null, rec: RecommendedBuild | 
           weeklyFavorites: b.num_weekly_favorites ?? null,
           winRate: stat && stat.matches ? stat.wins / stat.matches : null,
           matches: stat?.matches ?? 0,
-          categories: categories.filter((c) => c.itemIds.length > 0),
+          categories: categories.filter((c) => c.mods.length > 0),
+          abilityChanges,
           missing: [...weights.entries()].filter(([id, w]) => w >= 1 && !items.has(id)).map(([id]) => id),
         };
       })

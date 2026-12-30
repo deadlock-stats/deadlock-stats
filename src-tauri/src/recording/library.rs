@@ -186,6 +186,10 @@ impl Library {
         Ok(video)
     }
 
+    pub fn has_recordings(&self) -> bool {
+        self.list(Limits::default()).iter().any(|l| l.video.kind == Kind::Recording)
+    }
+
     pub fn list(&self, limits: Limits) -> Vec<Listed> {
         let Ok(entries) = std::fs::read_dir(&self.dir) else { return Vec::new() };
         let mut out: Vec<Listed> = entries

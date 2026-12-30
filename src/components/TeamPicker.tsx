@@ -54,7 +54,18 @@ export function TeamPicker({
         ))}
       </span>
     ) : (
-      <HeroSlots ids={teams[of]} max={MAX[of]} heroById={heroById} size={30} onRemove={(id) => remove(of, id)} />
+      <HeroSlots
+        ids={teams[of]}
+        max={MAX[of]}
+        heroById={heroById}
+        size={30}
+        label={of === "enemyIds" ? "Pick enemies" : "Pick your teammates"}
+        onRemove={(id) => remove(of, id)}
+        onPick={() => {
+          setSide(of);
+          setOpen(true);
+        }}
+      />
     );
 
   return (

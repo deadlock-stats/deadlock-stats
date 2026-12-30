@@ -84,15 +84,15 @@ fn is_current(path: &Path, auto: bool) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.len() == wanted.len() as u64) && std::fs::read(path).is_ok_and(|bytes| bytes == wanted)
 }
 
-/// `auto` is the setting the mod should be packed with (see `package`), here and below.
-pub fn status(game: Option<&Path>, auto: bool) -> ModStatus {
+/// Both ways to pack the mod count as installed: `autoload.rs` makes the setting work with either one.
+pub fn status(game: Option<&Path>) -> ModStatus {
     let Some(game) = game else {
         return ModStatus { state: ModState::NoGame, file: None, addons: None };
     };
     let addons = Some(crate::gameinfo::addons_state(game));
     match find_installed(&addons_dir(game)) {
         Some(path) => {
-            let current = is_current(&path, auto);
+            let current = is_current(&path, true) || is_current(&path, false);
             ModStatus {
                 state: if current { ModState::Installed } else { ModState::Outdated },
                 file: file_name(&path),
@@ -111,17 +111,23 @@ fn writing() -> std::sync::MutexGuard<'static, ()> {
     WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// Installs or updates the mod. It takes effect the next time Deadlock starts.
+/// Installs or updates the mod, packed for the setting `auto` (see `package`). It takes effect the
+/// next time Deadlock starts.
 pub fn install(game: &Path, auto: bool) -> Result<ModStatus, String> {
     let _writing = writing();
     write_package(game, auto)
 }
 
-/// Replaces an installed copy that is outdated. Never installs a mod that is not there.
+/// An installed copy is outdated or packed for the other setting.
+fn needs_update(game: &Path, auto: bool) -> bool {
+    find_installed(&addons_dir(game)).is_some_and(|path| !is_current(&path, auto))
+}
+
+/// Replaces an installed copy that needs it. Never installs a mod that is not there.
 /// Returns the new status when it wrote the file.
 pub fn update_if_outdated(game: &Path, auto: bool) -> Result<Option<ModStatus>, String> {
     let _writing = writing();
-    if status(Some(game), auto).state != ModState::Outdated {
+    if !needs_update(game, auto) {
         return Ok(None);
     }
     write_package(game, auto).map(Some)
@@ -138,15 +144,15 @@ fn write_package(game: &Path, auto: bool) -> Result<ModStatus, String> {
         None => addons.join(free_slot(&addons).ok_or("No free pak90 to pak99 slot in the addons folder")?),
     };
     std::fs::write(&target, packaged(auto)).map_err(|e| write_error(&target, &e))?;
-    Ok(status(Some(game), auto))
+    Ok(status(Some(game)))
 }
 
-pub fn remove(game: &Path, auto: bool) -> Result<ModStatus, String> {
+pub fn remove(game: &Path) -> Result<ModStatus, String> {
     let _writing = writing();
     if let Some(path) = find_installed(&addons_dir(game)) {
         std::fs::remove_file(&path).map_err(|e| write_error(&path, &e))?;
     }
-    Ok(status(Some(game), auto))
+    Ok(status(Some(game)))
 }
 
 /// How often `keep_current` looks at the installed mod.
@@ -188,13 +194,12 @@ pub async fn keep_current(game_path: Arc<RwLock<Option<PathBuf>>>, cache: Arc<Mu
 
 /// Replaces an outdated copy unless Deadlock runs. Returns the status, and whether it wrote the file.
 pub fn update_while_closed(game: &Path, auto: bool) -> Result<(ModStatus, bool), String> {
-    let now = status(Some(game), auto);
-    if now.state != ModState::Outdated || crate::launchoptions::game_running() {
-        return Ok((now, false));
+    if !needs_update(game, auto) || crate::launchoptions::game_running() {
+        return Ok((status(Some(game)), false));
     }
     update_if_outdated(game, auto).map(|written| match written {
         Some(updated) => (updated, true),
-        None => (status(Some(game), auto), false),
+        None => (status(Some(game)), false),
     })
 }
 
@@ -410,7 +415,7 @@ mod tests {
         let addons = addons_dir(&game);
         std::fs::write(addons.join("625163_pak99_dir.vpk"), b"disabled mod").unwrap();
         std::fs::write(addons.join("pak98_dir.vpk"), b"someone else's mod").unwrap();
-        assert_eq!(status(Some(&game), true).state, ModState::NotInstalled);
+        assert_eq!(status(Some(&game)).state, ModState::NotInstalled);
 
         let installed = install(&game, true).unwrap();
         assert_eq!(installed.state, ModState::Installed);
@@ -420,15 +425,15 @@ mod tests {
         let mut old = package(true);
         old.extend_from_slice(b"old");
         std::fs::write(addons.join("pak97_dir.vpk"), &old).unwrap();
-        assert_eq!(status(Some(&game), true).state, ModState::Outdated);
+        assert_eq!(status(Some(&game)).state, ModState::Outdated);
         assert_eq!(install(&game, true).unwrap().file.as_deref(), Some("pak97_dir.vpk"));
-        assert_eq!(status(Some(&game), true).state, ModState::Installed);
+        assert_eq!(status(Some(&game)).state, ModState::Installed);
         // One from before the rename too.
         std::fs::write(addons.join("pak97_dir.vpk"), [b"head ", MARKERS[1], b"/load_build"].concat()).unwrap();
-        assert_eq!(status(Some(&game), true).state, ModState::Outdated);
+        assert_eq!(status(Some(&game)).state, ModState::Outdated);
         assert_eq!(install(&game, true).unwrap().file.as_deref(), Some("pak97_dir.vpk"));
 
-        assert_eq!(remove(&game, true).unwrap().state, ModState::NotInstalled);
+        assert_eq!(remove(&game).unwrap().state, ModState::NotInstalled);
         assert!(addons.join("pak98_dir.vpk").is_file());
         assert!(addons.join("625163_pak99_dir.vpk").is_file());
         let _ = std::fs::remove_dir_all(&game);
@@ -441,7 +446,7 @@ mod tests {
         std::fs::write(addons.join("pak98_dir.vpk"), b"someone else's mod").unwrap();
         // Not installed: nothing is written.
         assert_eq!(update_if_outdated(&game, true).unwrap(), None);
-        assert_eq!(status(Some(&game), true).state, ModState::NotInstalled);
+        assert_eq!(status(Some(&game)).state, ModState::NotInstalled);
 
         let file = install(&game, true).unwrap().file.expect("file");
         // Current: nothing to do.
@@ -464,18 +469,18 @@ mod tests {
         assert!(has(&package(true), AUTO_ON) && !has(&package(true), AUTO_OFF));
         assert!(has(&package(false), AUTO_OFF) && !has(&package(false), AUTO_ON));
 
-        // Changing the setting makes the installed copy outdated until it is replaced.
+        // After a change of the setting the installed copy still counts, but is replaced.
         let game = temp_game("setting");
         install(&game, true).unwrap();
-        assert_eq!(status(Some(&game), false).state, ModState::Outdated);
+        assert_eq!(status(Some(&game)).state, ModState::Installed);
         assert_eq!(update_if_outdated(&game, false).unwrap().expect("updated").state, ModState::Installed);
-        assert_eq!(status(Some(&game), true).state, ModState::Outdated);
+        assert!(needs_update(&game, true) && !needs_update(&game, false));
         let _ = std::fs::remove_dir_all(&game);
     }
 
     #[test]
     fn no_game_folder() {
-        assert_eq!(status(None, true).state, ModState::NoGame);
+        assert_eq!(status(None).state, ModState::NoGame);
         let missing = std::env::temp_dir().join("deadlock-stats-buildmod-missing");
         assert!(install(&missing, true).is_err());
     }

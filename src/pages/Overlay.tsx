@@ -2,7 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { useLayoutEffect, useRef, useState } from "react";
 import { LiveSoulsView, TeamSouls } from "../components/LiveSouls";
-import { CompactBuild, CopyBuildButton } from "../components/RecommendedBuild";
+import { BuildIconAction } from "../components/LoadBuild";
+import { CompactBuild } from "../components/RecommendedBuild";
 import { HeroIcon, Icon, LogoMark } from "../components/ui";
 import { useCurrentHero } from "../lib/assets";
 import { defaultFilters } from "../lib/filters";
@@ -34,7 +35,7 @@ export function OverlayPage() {
   const closeKey = WINDOWS ? (settings?.hotkeyOverlayClose ?? "") : "";
 
   const queries = useQueryClient();
-  useTauriEvent<null>("hotkeys-changed", () => void queries.invalidateQueries({ queryKey: settingsViewKey }));
+  useTauriEvent<null>("settings-changed", () => void queries.invalidateQueries({ queryKey: settingsViewKey }));
   useTauriEvent<null>("overlay-fold", () => setFolded((f) => !f));
 
   useLayoutEffect(() => {
@@ -64,7 +65,7 @@ export function OverlayPage() {
         <LiveSoulsView game={game} live={live} />
         <span className="row nowrap" style={{ gap: 2 }}>
           {foldKey && <kbd data-tauri-drag-region>{foldKey}</kbd>}
-          {inMatch && myHero && <CopyBuildButton heroId={myHero.id} enemyIds={enemies} filters={defaultFilters} iconOnly />}
+          {inMatch && myHero && <BuildIconAction heroId={myHero.id} enemyIds={enemies} filters={defaultFilters} />}
           <button
             type="button"
             className="icon-btn"

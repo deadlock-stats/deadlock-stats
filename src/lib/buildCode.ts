@@ -19,6 +19,32 @@ export type GameBuild = {
   abilityOrder?: GameBuildAbilityStep[];
 };
 
+/** A published build as the API returns it. */
+export type PublishedBuild = {
+  id: number;
+  name: string;
+  categories: { name: string; optional: boolean; mods: { itemId: number; annotation: string; imbueId: number | null }[] }[];
+  abilityChanges: { abilityId: number; currencyType: number; delta: number }[];
+};
+
+/** The name of the one build per hero that the in-game mod overwrites; it finds it by the ending. */
+export const gameBuildName = (hero: { name: string }) => `${hero.name} (Deadlock Stats)`;
+
+/** A published build in the player's own slot. Null while its items are not known. */
+export function publishedGameBuild(hero: { id: number; name: string }, build: PublishedBuild): GameBuild | null {
+  const categories = build.categories
+    .filter((c) => c.mods.length > 0)
+    .map((c) => ({
+      name: c.name || "Items",
+      optional: c.optional,
+      width: 520,
+      height: 164,
+      mods: c.mods.map((m) => ({ abilityId: m.itemId, annotation: m.annotation || undefined, imbueAbilityId: m.imbueId ?? undefined })),
+    }));
+  if (categories.length === 0) return null;
+  return { heroId: hero.id, name: gameBuildName(hero), description: `${build.name} (build ${build.id})`, categories, abilityOrder: build.abilityChanges };
+}
+
 const WIRE_VARINT = 0;
 const WIRE_LEN = 2;
 const WIRE_FIXED32 = 5;

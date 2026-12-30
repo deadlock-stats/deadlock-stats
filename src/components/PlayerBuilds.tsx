@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
+import { PublishedBuildActions } from "./LoadBuild";
 import { AbilityOrderGrid } from "./RecommendedBuild";
-import { AbilityIcon, CopyIdButton, Empty, ErrorNote, Icon, ItemIcon, Panel, Skeleton, WinRate } from "./ui";
+import { AbilityIcon, Empty, ErrorNote, Icon, ItemIcon, Panel, Skeleton, WinRate } from "./ui";
 import type { Hero, Item } from "../lib/api";
 import { heroAbilities } from "../lib/abilityOrder";
 import { indexById, useItems } from "../lib/assets";
@@ -40,7 +41,7 @@ export function PlayerBuilds({ hero, highElo }: { hero: Hero; highElo: boolean }
     return <Empty>{highElo ? "No build has enough high elo matches yet." : "No build has enough matches yet."}</Empty>;
   }
   return (
-    <Panel title={`${builds.length} builds`} aside={<span className="small muted">Search the ID in the shop</span>} flush>
+    <Panel title={builds.length === 1 ? "1 build" : `${builds.length} builds`} flush>
       {builds.map((b, i) => (
         <div key={b.id} id={`build-${b.id}`} className={`community-build${open === b.id ? " open" : ""}`}>
           <div className="row between nowrap">
@@ -50,12 +51,12 @@ export function PlayerBuilds({ hero, highElo }: { hero: Hero; highElo: boolean }
                 <strong className="ellipsis">{b.name}</strong>
                 <span className="small muted">
                   <WinRate rate={b.wins / b.matches} digits={1} /> · <span className="num">{compact(b.matches)}</span> matches ·{" "}
-                  <span className="num">{compact(b.players)}</span> players
+                  <span className="num">{compact(b.players)}</span> players · ID <span className="num">{b.id}</span>
                 </span>
               </div>
             </div>
             <div className="row nowrap" style={{ gap: 6 }}>
-              <CopyIdButton id={b.id} />
+              <PublishedBuildActions heroId={hero.id} build={b} />
               <button
                 className={`btn tiny${open === b.id ? " primary" : ""}`}
                 type="button"

@@ -50,8 +50,25 @@ export function toggleCapped(list: number[], id: number, max: number): number[] 
   return list.includes(id) ? list.filter((x) => x !== id) : list.length >= max ? list : [...list, id];
 }
 
-/** A team's picked heroes as slots, empty slots up to `max`; a click on a hero takes it out. */
-export function HeroSlots({ ids, max, heroById, size, onRemove }: { ids: number[]; max: number; heroById: Map<number, Hero>; size: number; onRemove: (id: number) => void }) {
+/** A team's picked heroes as slots, empty slots up to `max`; a click on a hero takes it out, one on an empty slot is `onPick`. */
+export function HeroSlots({
+  ids,
+  max,
+  heroById,
+  size,
+  label,
+  onRemove,
+  onPick,
+}: {
+  ids: number[];
+  max: number;
+  heroById: Map<number, Hero>;
+  size: number;
+  /** What a click on an empty slot does. */
+  label: string;
+  onRemove: (id: number) => void;
+  onPick: () => void;
+}) {
   return (
     <div className="slots">
       {Array.from({ length: max }, (_, i) => {
@@ -61,7 +78,8 @@ export function HeroSlots({ ids, max, heroById, size, onRemove }: { ids: number[
             <HeroIcon hero={heroById.get(id)} size={size} title="" />
           </button>
         ) : (
-          <span key={i} className="slot" style={{ width: size, height: size }} />
+          // One tab stop is enough: they all do the same.
+          <button key={i} type="button" className="slot" title={label} aria-label={label} tabIndex={i === ids.length ? 0 : -1} style={{ width: size, height: size }} onClick={onPick} />
         );
       })}
     </div>

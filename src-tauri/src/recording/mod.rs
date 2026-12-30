@@ -73,6 +73,8 @@ pub struct Summary {
     pub sound: String,
 }
 
+const FIRST_LIMIT_GB: u32 = 10;
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RecordingSettings {
@@ -116,6 +118,15 @@ impl RecordingSettings {
         let positive = |v: Option<u32>| v.filter(|v| *v > 0);
         self.limits = Limits { count: positive(self.limits.count), days: positive(self.limits.days), gigabytes: positive(self.limits.gigabytes) };
         self.folder = self.folder.map(|f| f.trim().to_string()).filter(|f| !f.is_empty());
+        self
+    }
+
+    /// Recording turned on for the first time comes with a size limit. Nobody who has recordings
+    /// gets one unasked: it could delete some.
+    pub fn with_first_limit(mut self, has_recordings: bool) -> Self {
+        if !has_recordings && self.limits == Limits::default() {
+            self.limits.gigabytes = Some(FIRST_LIMIT_GB);
+        }
         self
     }
 
@@ -543,6 +554,15 @@ mod tests {
         let left: Vec<_> = recorder.library.list(Limits::default()).into_iter().map(|l| l.video.file).collect();
         assert_eq!(left, [dir.join("unplugged/match.mp4")]);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn the_first_limit_spares_what_is_there() {
+        let limit = |settings: RecordingSettings, has_recordings| settings.with_first_limit(has_recordings).limits;
+        assert_eq!(limit(RecordingSettings::default(), false).gigabytes, Some(10));
+        assert_eq!(limit(RecordingSettings::default(), true), Limits::default());
+        let own = Limits { days: Some(14), ..Default::default() };
+        assert_eq!(limit(RecordingSettings { limits: own, ..Default::default() }, false), own);
     }
 
     #[test]
