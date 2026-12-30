@@ -65,7 +65,7 @@ These hold for every change. When one fights the task, stop and ask the user bef
 - Keep pure logic (build selection, ability order, build code) in `src/lib/` modules without React, so Node tests can import them.
 - Use TanStack Query for remote data and for async actions; derive values during render instead of syncing them with `useEffect`.
 - Keep every screen easy to take in. One view answers one question; more goes into tabs or sub-pages instead of further down the page. Show it with a number, a colour or a picture first, and use as few words as possible: labels of one to three words, no intro sentences, explanations in a tooltip or a closed "How to read this". Before finishing a screen, take out every word and element it works without.
-- Write UI text in English, in the [product voice](PRODUCT.md#product-principles): short, concrete, game names, honest numbers. Run [review-copy](.claude/skills/review-copy/SKILL.md) before finishing a change that adds or changes user-facing text.
+- Write UI text in English, in the [product voice](PRODUCT.md#product-principles): short, concrete, game names, honest numbers. Run [review-copy](.claude/skills/review-copy/SKILL.md) and then [isitsimple](.claude/skills/isitsimple/SKILL.md) before finishing a change that adds or changes user-facing text.
 - Show sample sizes next to rates, and say when data is loading, missing, rate limited or delayed.
 - Keep the overlay cheap: no animation, no polling of its own, no focus. It reuses the main window's data through events.
 - Log in the backend with `log_line` (`[area] what -> result (ms)`); the frontend does not log. See [logging-best-practices](.claude/skills/logging-best-practices/SKILL.md).
@@ -138,6 +138,7 @@ Read [Tauri conventions](.claude/context/TAURI.md) before changing commands, win
 
 ## Agent Workflows
 
+- Before finishing a change to a feature, flow, setting or screen that users notice, run [dan](.claude/skills/dan/SKILL.md).
 - For UI design, redesign, critique or polish, use [impeccable](.claude/skills/impeccable/SKILL.md) with PRODUCT.md and DESIGN.md.
 - For React performance (re-renders, bundle size, data fetching), use [react-best-practices](.claude/skills/react-best-practices/SKILL.md). Its Next.js, server and RSC rules do not apply here, and libraries it suggests (SWR, better-all, lru-cache) still need the user's yes.
 - For API drift ("Unexpected response from …", a dead endpoint), use [api-endpoints](.claude/skills/api-endpoints/SKILL.md).
