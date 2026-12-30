@@ -545,7 +545,7 @@ mod tests {
     #[ignore = "reads the Steam settings on this computer"]
     fn reads_this_computer() {
         let s = status(None);
-        println!("account {:?}, options {:?}, condebug {}, steam {}, game {}", s.account_id, s.options, s.condebug, s.steam_running, s.game_running);
+        println!("options {:?}, condebug {}, steam {}, game {}", s.options, s.condebug, s.steam_running, s.game_running);
         assert!(s.account_id.is_some());
         // Dry run in memory: the change is one added or edited line.
         let root = steam::steam_root().unwrap();

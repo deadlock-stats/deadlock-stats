@@ -6,8 +6,8 @@
 //!   cargo run --example roster_spike -- <match_id>  # a specific match
 //!
 //! Uses the live-broadcast path only (the expensive one). Each new match costs one
-//! spectate: without DEADLOCK_API_KEY that is 6 per hour per IP. Player names are not
-//! printed unless --names is given.
+//! spectate: without DEADLOCK_API_KEY that is 6 per hour per IP. Players' names and
+//! account ids are not printed unless --names is given.
 
 use deadlock_stats_lib::api::ApiClient;
 use deadlock_stats_lib::roster::from_live_broadcast;
@@ -42,8 +42,8 @@ async fn main() {
                 roster.bytes_read / 1024
             );
             for p in &roster.players {
-                let name = if show_names { p.name.clone().unwrap_or_default() } else { "<hidden>".into() };
-                println!("  team {} hero {:>3} account {:>10} {}", p.team, p.hero_id, p.account_id, name);
+                let who = if show_names { format!("account {:>10} {}", p.account_id, p.name.as_deref().unwrap_or_default()) } else { "<hidden>".into() };
+                println!("  team {} hero {:>3} {who}", p.team, p.hero_id);
             }
             if !roster.complete {
                 std::process::exit(2);
