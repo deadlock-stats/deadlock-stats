@@ -289,6 +289,8 @@ export const matchMetadataSchema = z
               items: z.array(metaItemSchema).nullish(),
               stats: z.array(metaSnapshotSchema).nullish(),
               death_details: z.array(metaDeathSchema).nullish(),
+              /** 0 for everyone who stayed. */
+              abandon_match_time_s: optNum,
             })
             .loose(),
         ),

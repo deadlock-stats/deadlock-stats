@@ -194,9 +194,16 @@ export function MatchDetail({
                           >
                             <HeroIcon hero={heroById.get(p.hero_id)} size={28} />
                           </button>
-                          <button type="button" className="link name" onClick={() => onSelect(p.account_id)}>
-                            {nameOf.get(p.account_id) ?? `Account ${p.account_id}`}
-                          </button>
+                          <span className="scoreboard-name">
+                            <button type="button" className="link name" onClick={() => onSelect(p.account_id)}>
+                              {nameOf.get(p.account_id) ?? `Account ${p.account_id}`}
+                            </button>
+                            {p.abandon_match_time_s ? (
+                              <span className="tag num" title="Left the match and did not come back">
+                                Left {duration(p.abandon_match_time_s)}
+                              </span>
+                            ) : null}
+                          </span>
                           <span className="scoreboard-items">
                             {finalItems(p.items)
                               .slice(0, 6)

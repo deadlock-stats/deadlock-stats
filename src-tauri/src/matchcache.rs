@@ -26,6 +26,7 @@ const PLAYER_FIELDS: &[&str] = &[
     "items",
     "stats",
     "death_details",
+    "abandon_match_time_s",
 ];
 const SNAPSHOT_FIELDS: &[&str] = &[
     "time_stamp_s",
@@ -42,7 +43,7 @@ const SNAPSHOT_FIELDS: &[&str] = &[
     "hero_bullets_hit_crit",
 ];
 /// Counted up when more is kept: files from before are asked for once more.
-const FORMAT: u64 = 2;
+const FORMAT: u64 = 3;
 
 /// Half the side of the square the minimap shows, in game units (`radius` of `/v1/assets/map`).
 const MAP_RADIUS: f64 = 10752.0;
@@ -177,7 +178,7 @@ mod tests {
     fn keeps_only_what_the_app_reads() {
         let body = json!({"match_info": {
             "match_id": 1, "duration_s": 1800, "match_paths": {"interval_s": 2}, "damage_matrix": {"x": 1},
-            "players": [{"account_id": 5, "pings": [1], "stats": [{"time_stamp_s": 180, "net_worth": 900, "gold_player": 4}]}]
+            "players": [{"account_id": 5, "abandon_match_time_s": 539, "pings": [1], "stats": [{"time_stamp_s": 180, "net_worth": 900, "gold_player": 4}]}]
         }});
         let trimmed = trim(&body);
         let info = &trimmed["match_info"];
@@ -185,6 +186,7 @@ mod tests {
         assert!(info["replay"].is_null());
         assert_eq!(info["damage_matrix"]["x"], 1);
         assert_eq!(info["players"][0]["account_id"], 5);
+        assert_eq!(info["players"][0]["abandon_match_time_s"], 539);
         assert!(info["players"][0].get("pings").is_none());
         assert_eq!(info["players"][0]["stats"][0], json!({"time_stamp_s": 180, "net_worth": 900}));
         assert_eq!(trimmed["format"], FORMAT);
