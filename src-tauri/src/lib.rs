@@ -973,9 +973,9 @@ pub fn run() {
                     state_recorder.on_game_state(state);
                     if !in_match {
                         state_souls.reset();
-                        if state_board.set(None) {
-                            let _ = handle.emit("live-board", None::<board::LiveBoard>);
-                        }
+                    }
+                    if (!in_match || state_souls.on_match(state.match_id)) && state_board.set(None) {
+                        let _ = handle.emit("live-board", None::<board::LiveBoard>);
                     }
                     if !in_match && state_autoload.on_match_over() {
                         let _ = handle.emit("mod-team", autoload::ModTeam::default());

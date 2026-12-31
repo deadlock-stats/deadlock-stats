@@ -38,6 +38,7 @@ const LOG_EVERY_S: u32 = 300;
 
 #[derive(Default)]
 struct Match {
+    match_id: Option<u64>,
     last: Option<LiveSouls>,
     highest: u32,
     logged_at: Option<u32>,
@@ -76,6 +77,20 @@ impl SoulsTracker {
         }
     }
 
+    /// Takes the running match's id. Testing a hero counts as a match too, so one can begin with no
+    /// hideout in between: then the clock so far is what the mod still reads while the match loads.
+    /// Returns whether values from before have to go.
+    pub fn on_match(&self, match_id: Option<u64>) -> bool {
+        let mut state = self.state.lock().expect("lock");
+        if state.match_id == match_id {
+            return false;
+        }
+        let before = std::mem::replace(&mut *state, Match { match_id, ..Match::default() });
+        let Some(last) = before.last else { return false };
+        *self.hideout.lock().expect("lock") = Some(Hideout { clock_s: last.clock_s, seen: Instant::now() });
+        true
+    }
+
     /// Whether this clock is still the hideout's, which the mod reads while the match loads.
     pub fn is_hideout(&self, clock_s: u32) -> bool {
         self.hideout.lock().expect("lock").is_some_and(|h| h.runs_on(clock_s, Instant::now()))
@@ -96,9 +111,10 @@ impl SoulsTracker {
         }
         let mut state = self.state.lock().expect("lock");
         if state.last.is_some_and(|last| now.clock_s < last.clock_s) {
-            *state = Match::default();
+            *state = Match { match_id: state.match_id, ..Match::default() };
         }
-        if state.unreliable || state.last == Some(now) {
+        let known = state.last.replace(now) == Some(now);
+        if state.unreliable || known {
             return None;
         }
         // Souls earned over the match only dip a little (a death drops the unsecured ones). A
@@ -116,7 +132,6 @@ impl SoulsTracker {
             state.logged_at = Some(now.clock_s);
             crate::log_line(format_args!("[souls] {} at {} s", now.souls, now.clock_s));
         }
-        state.last = Some(now);
         Some(now)
     }
 
@@ -174,5 +189,22 @@ mod tests {
         tracker.reset();
         tracker.on_hideout_line("[DeadlockStats] souls 30 600");
         assert_eq!(at(1200, 9000, 20), Some(9000)); // back in a running match
+    }
+
+    #[test]
+    fn a_match_out_of_a_hero_test_starts_without_its_souls() {
+        let tracker = SoulsTracker::default();
+        let start = Instant::now();
+        let at = |clock_s: u32, souls: u32, after: u64| tracker.at(LiveSouls { clock_s, souls }, start + Duration::from_secs(after)).map(|s| s.souls);
+        assert!(!tracker.on_match(Some(1))); // the hero test keeps the last match's id
+        assert_eq!(at(163, 1200, 0), Some(1200));
+        assert!(!tracker.on_match(Some(1)));
+        assert!(tracker.on_match(Some(2)));
+        assert!(tracker.is_hideout(164));
+        assert_eq!(at(164, 1200, 5), None);
+        assert_eq!(at(3, 600, 70), Some(600));
+        assert!(!tracker.is_hideout(4));
+        assert!(!tracker.on_match(Some(2)));
+        assert_eq!(at(165, 1500, 232), Some(1500));
     }
 }
