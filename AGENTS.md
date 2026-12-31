@@ -143,6 +143,7 @@ Read [Tauri conventions](.claude/context/TAURI.md) before changing commands, win
 - For React performance (re-renders, bundle size, data fetching), use [react-best-practices](.claude/skills/react-best-practices/SKILL.md). Its Next.js, server and RSC rules do not apply here, and libraries it suggests (SWR, better-all, lru-cache) still need the user's yes.
 - For API drift ("Unexpected response from …", a dead endpoint), use [api-endpoints](.claude/skills/api-endpoints/SKILL.md).
 - For security questions on commands, file access or rendering of player names, use [security-review](.claude/skills/security-review/SKILL.md).
+- A larger feature goes through `/feature`, started by the user: design, review and approval before any code. State in `.local/features/`; a hook in `.claude/settings.json` keeps the project closed until the user approves.
 - For commits use [commit](.claude/skills/commit/SKILL.md).
 - On request, use [simplify](.claude/skills/simplify/SKILL.md) for a scoped clean-up and [writing-for-agents](.claude/skills/writing-for-agents/SKILL.md) when editing this file, the context docs or a skill.
 - Testing the app in place: the user often has their own instance open, and a second instance collides over WebView2. Ask before starting `pnpm app:dev`, or run the frontend alone with `pnpm dev` where Tauri calls are not needed.
