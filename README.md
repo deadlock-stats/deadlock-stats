@@ -64,7 +64,7 @@ The setup is one page and one click. You can run it again from Settings.
 
 - **Live matches.** Deadlock only writes the log that Deadlock Stats reads when the launch option `-condebug` is set. The setup adds it; Steam closes briefly for that. By hand: Steam → Library → right-click Deadlock → Properties → Launch Options.
 - **In-game mod.** Brings most of the live part: it loads your build in the shop, reads both teams with souls and K/D/A from the game's HUD, and shows the result right after the match. Restart Deadlock once after installing it.
-- **Fast match details (optional).** Without it, details of a match often take hours. After a match, the app sends its match ID to deadlock-api.com. On Windows it also reads the match's download key from Deadlock's memory and sends that along. Never during a match.
+- **Fast match details (optional).** Without it, details of a match often take hours. What it reads and sends: [Privacy](#privacy) and [Fair play](#fair-play).
 
 The game folder is found through Steam. If it isn't, the setup asks for it. The app starts with your computer and, on Windows, keeps running next to the clock when you close it; right-click the icon to quit. You can turn both off in Settings. Recording matches is there too, off at first. On Linux, recording needs [gpu-screen-recorder](https://git.dec05eba.com/gpu-screen-recorder/about/).
 

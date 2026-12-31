@@ -444,29 +444,15 @@ The compact twin of the Live page: the teams stand side by side, team heads beco
 
 ## Do's and Don'ts
 
+Only what the sections above do not say.
+
 ### Do:
-- **Do** put a Sample (11px Dust, compact count, full figure on hover) next to every win rate and delta.
-- **Do** use tabular numerals for every figure and right-align numeric table columns.
-- **Do** set headings and headline numbers in Big Shoulders (600 to 800) and everything else in Segoe UI.
-- **Do** put the ledger rule (3px double Strong Hairline) under every heading that opens numbers.
-- **Do** leave a win rate within 1 point of 50% and a delta within half a point uncoloured, and pass `tone={false}` where another number carries the decision.
-- **Do** colour tiers from the metal ramp: gold, Polished Brass, Bronze, Ash, Rust, Loss Red.
-- **Do** show game imagery as the game supplies it: portraits at 0.78 aspect, item tiles on their slot colours with a lighter edge, rank badges, and ability icons in circles, loaded with `loading="lazy"` and `decoding="async"`.
-- **Do** build surfaces from tone steps plus a 1px hairline: cards at 12px with the ambient lift, controls at 8px, chips at 5 to 6px.
-- **Do** put explanations behind a "How to read this" or "Details" disclosure and let column heads and units carry the meaning.
-- **Do** confirm an action in place: swap the icon, change the label, and for the primary copy turn Win Green for 3 seconds.
-- **Do** name loading, waiting, rate limits and errors in plain words with the next step, using Note, ErrorNote or a Skeleton.
-- **Do** keep main-window motion to 160ms on background, border, colour and shadow with `cubic-bezier(0.22, 1, 0.36, 1)`, and only under `prefers-reduced-motion: no-preference`.
-- **Do** theme the browser surfaces from the palette: gold focus outline, gold caret and accent colour, gold-tinted selection, and strong-hairline scrollbar thumb.
+- **Do** pass `tone={false}` to a win rate where another number carries the decision.
+- **Do** confirm an action in place: swap the icon and change the label.
+- **Do** ease main-window motion with `cubic-bezier(0.22, 1, 0.36, 1)`, and only under `prefers-reduced-motion: no-preference`.
+- **Do** theme the browser surfaces from the palette: gold focus outline, caret and accent colour, gold-tinted selection, strong-hairline scrollbar thumb.
 
 ### Don't:
-- **Don't** animate, transition or scroll anything in the overlay window.
-- **Don't** let green, red, amber or sapphire carry meaning without a number, a sign or a word.
-- **Don't** use Amber Hand or Sapphire Flame anywhere but team heads, the souls lead chart and the map replay, and never for tiers.
-- **Don't** use gold as decoration or as a section colour. It means action, selection, focus or "you".
-- **Don't** set labels, buttons, body text, notes or table cells in Big Shoulders, and don't add a third face. Cascadia Mono is for inline code only.
 - **Don't** place an uppercase label above a heading as a kicker. Labels name a group of items or a row, never a heading.
-- **Don't** put a shadowed card inside a card, or a boxed Note inside a card. Inner groupings step up one tone with no shadow, and notices inside a card are plain.
-- **Don't** hide numbers behind hover. A tooltip may only add the exact count or a name.
-- **Don't** spend runtime on the signature: no blur, glow, masks, decorative motion or full-width background images. Loading motion is opacity only and stops on its own.
-- **Don't** set Ash text on Panel High; it falls to 4.1:1 there.
+- **Don't** put a shadowed card or a boxed Note inside a card.
+- **Don't** add a third face.

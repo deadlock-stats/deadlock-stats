@@ -90,18 +90,10 @@ Decided on 2026-12-23. Three rules, each turned on by itself: keep the last X re
 - Recording on Linux.
 - Valve's position. We found no statement on screen capture. This way does not touch the game process, but that is not a guarantee.
 
-## What already exists
-
-- **Steam Game Recording** records Deadlock, and the game sets markers there for kills, deaths and more. It has no link to match statistics.
-- **LeagueRecord** does the same idea for League of Legends with Tauri, Rust and libobs, without Overwolf. Segra and RePlays are other open source recorders.
-
 ## Sources
 
-- [Steam Game Recording](https://help.steampowered.com/en/faqs/view/23B7-49AD-4A28-9590) and [Steam timeline API](https://partner.steamgames.com/doc/features/timeline)
-- [Deadlock's markers in Steam](https://www.gamingonlinux.com/2024/11/valves-deadlock-adds-proper-steam-input-support-with-steam-deck-improvements-and-a-new-hero)
 - [H.264 encoder in Media Foundation](https://learn.microsoft.com/en-us/windows/win32/medfound/h-264-video-encoder)
 - [Process loopback audio](https://learn.microsoft.com/en-us/windows/win32/api/audioclientactivationparams/ns-audioclientactivationparams-audioclient_process_loopback_params) and [win-capture-audio](https://github.com/bozbez/win-capture-audio)
 - [Border of Windows.Graphics.Capture](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.graphicscapturesession.isborderrequired)
 - [Hiding a window from capture](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity)
 - [gpu-screen-recorder](https://man.archlinux.org/man/gpu-screen-recorder.1.en)
-- [LeagueRecord](https://github.com/FFFFFFFXXXXXXX/league_record), [Segra](https://github.com/Segergren/Segra), [RePlays](https://github.com/lulzsun/RePlays)
