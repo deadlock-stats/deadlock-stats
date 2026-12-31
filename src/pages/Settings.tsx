@@ -63,11 +63,11 @@ function BuildLoaderPanel(props: PanelProps) {
           <summary>What it does</summary>
           <p>
             It is one file{mod?.file ? <>, <code>{mod.file}</code>,</> : ""} in <code>game/citadel/addons</code>, kept up to date while
-            Deadlock is closed. Close Deadlock before you remove it.
+            Deadlock is closed.
           </p>
           <p>
             It reads what the game shows you: both teams, everyone's souls and K/D/A, and the final score. It keeps one Deadlock Stats build per hero. The game only takes builds from the
-            clipboard, so your clipboard is borrowed for about a second.
+            clipboard, so yours is borrowed for about a second.
           </p>
         </details>
       </div>
@@ -229,12 +229,14 @@ function UpdatePanel(props: PanelProps) {
             ? `Downloading version ${update.version}${update.progress != null ? ` (${Math.round(update.progress * 100)}%)` : ""} …`
             : update.phase === "error"
               ? `Could not check for updates: ${update.error}`
-              : "Checked when the window opens and every six hours.";
+              : null;
   return (
     <Panel title="Updates" aside={version && <span className="num">v{version}</span>}>
-      <p className={`small${update.error ? " bad" : ""}`} role="status" style={{ margin: "0 0 10px" }}>
-        {line}
-      </p>
+      {line && (
+        <p className={`small${update.error ? " bad" : ""}`} role="status" style={{ margin: "0 0 10px" }}>
+          {line}
+        </p>
+      )}
       <div className="row" style={{ gap: 8 }}>
         {update.phase === "available" ? (
           <button className="btn primary" type="button" onClick={() => void installUpdate()}>

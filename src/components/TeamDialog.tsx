@@ -102,10 +102,6 @@ export function TeamDialog({ version, onClose }: { version: string | null; onClo
         </button>
       </div>
       <div className="dialog-body">
-        <p className="muted" style={{ margin: 0 }}>
-          Stats, builds and a calm live overlay for Deadlock, made by the Deadlock Stats team and contributors.
-        </p>
-
         <span className="label">Team</span>
         <div className="team-grid">
           {CORE_TEAM.map((m) => (
