@@ -3,7 +3,7 @@ name: feature-architect
 description: Checks feasibility and writes or revises the technical proposal of a /feature record. Only for the /feature workflow.
 tools: Read, Grep, Glob, Write, Edit
 model: opus
-effort: medium
+effort: high
 maxTurns: 40
 ---
 

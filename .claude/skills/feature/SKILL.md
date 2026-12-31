@@ -22,7 +22,7 @@ A hook blocks project changes until the user approves. When it blocks you, conti
 
 ## Models
 
-Design and code are made on Opus 5.6 or newer; the review runs on Sonnet. Call the architect with `model: opus`, every time. Your own model counts when you write the proposal or the code: check it before Design and before Implementation. On anything lower, ask the user to switch the session's model to Opus, and wait. A further agent that writes code gets `model: opus`. Never pick Fable yourself: it can bill extra usage credits.
+Design, review and code are made on Opus 5.6 or newer. Call the architect and the reviewer with `model: opus`, every time. Your own model counts when you write the proposal or the code: check it before Design and before Implementation. On anything lower, ask the user to switch the session's model to Opus, and wait. A further agent that writes code gets `model: opus`. Never pick Fable yourself: it can bill extra usage credits.
 
 ## 1. Request
 

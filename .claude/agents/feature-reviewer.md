@@ -2,7 +2,7 @@
 name: feature-reviewer
 description: Independently reviews the proposal, or the finished diff, of a /feature record. Only for the /feature workflow.
 tools: Read, Grep, Glob, Write, Edit
-model: sonnet
+model: opus
 effort: medium
 maxTurns: 30
 ---
