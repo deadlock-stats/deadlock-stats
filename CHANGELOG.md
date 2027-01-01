@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.10 (2027-01-01)
+
+- **Load in game, new:** one click puts a build into the shop during your match, ours or a published one. Open the shop and it is there. Needs the in-game mod.
+- **Auto-load build:** now a switch on Live too, and it works at once. A build you loaded yourself stays.
+- **Profile** in the sidebar leads back to the player and tab you had open. Click it again for your own profile.
+- **Live matches:** if they are off, Live says so and turns them on with one click. Before, an old log file could make them look on.
+- **Recording:** turn it on right on the Recordings page. If you have no recordings yet, the app keeps the newest 10 GB; you can change that in Settings.
+- **Setup:** choose the game folder in a window instead of typing its path. Before it closes Deadlock, the app warns you that this leaves a running match.
+- **Smaller fixes:** loading a build could crash the app. A match found while testing a hero is recorded like any other, and no longer starts with the test's souls.
+
 ## 0.3.9 (2026-12-30)
 
 - **Assists during a match:** they count on while the scoreboard is closed, like kills and deaths. Before, they stood still until you pressed Tab.
