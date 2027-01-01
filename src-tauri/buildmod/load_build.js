@@ -144,7 +144,7 @@ function isOwnBuild(name) { return /\((Deadlock Stats|Statlock)\)\s*$/.test(name
 // kept saying so after it was overwritten with a build against another team.
 function isOutdated(name) { return /( vs (this|any) team \(Deadlock Stats\)|\(Statlock\))\s*$/.test(name || ""); }
 
-// "Venator vs any team (Statlock)" -> "Venator (Deadlock Stats)", as RecommendedBuild.tsx names it.
+// "Venator vs any team (Statlock)" -> "Venator (Deadlock Stats)", as gameBuildName in buildCode.ts names it.
 function currentName(name) { return name.replace(/( vs (this|any) team)?\s*\([^()]*\)\s*$/, "") + " (Deadlock Stats)"; }
 
 // The game's own build for the hero ("Default Venator Build"), which the list never shows.

@@ -75,7 +75,7 @@ A page that calls a new command or endpoint needs an answer in `demo/main.ts` or
 
 - **Small fixes** can come straight as a pull request.
 - **Anything larger**, a new dependency or a new API request starts with an [issue](https://github.com/deadlock-stats/deadlock-stats/issues/new?template=change.yml). Build it once a maintainer has given it the `Planned` label, so your work is not for nothing.
-- The hard rules in [AGENTS.md](AGENTS.md#hard-rules) apply to everyone: no access to the game process, no Overwolf, no telemetry, no account, no secrets in the code.
+- The hard rules in [AGENTS.md](AGENTS.md#hard-rules) apply to everyone: no access to the game process beyond the one exception there, no Overwolf, no telemetry, no account, no secrets in the code.
 - Keep one topic per pull request. The title follows `type(scope): description`, for example `fix(overlay): keep its place after a restart`.
 - Say how you checked the change and what you saw. "Tests pass" alone is not enough. UI changes need a before and after screenshot, without other players' names.
 - CI has to be green. CodeRabbit comments on pull requests; its comments are hints, and a maintainer decides.
