@@ -60,7 +60,7 @@ The Windows setup is not code-signed, so SmartScreen may warn you the first time
 
 ## First start
 
-The setup is one page and one click. You can run it again from Settings.
+The setup is one page and one click. After the first setup the app offers a quick tour. You can start both again from Settings.
 
 - **Live matches.** Deadlock only writes the log that Deadlock Stats reads when the launch option `-condebug` is set. The setup adds it; Steam closes briefly for that. By hand: Steam → Library → right-click Deadlock → Properties → Launch Options.
 - **In-game mod.** Brings most of the live part: it loads your build in the shop, reads both teams with souls and K/D/A from the game's HUD, and shows the result right after the match. Restart Deadlock once after installing it.

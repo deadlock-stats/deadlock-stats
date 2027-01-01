@@ -6,11 +6,13 @@ import { Finder } from "./components/Finder";
 import { ProjectLinks } from "./components/ProjectLinks";
 import { NO_TEAMS, type Teams } from "./components/TeamPicker";
 import { TitleBar } from "./components/TitleBar";
+import { Tour } from "./components/Tour";
 import { Icon, LogoMark, type IconName } from "./components/ui";
 import { usePreloadedBuilds } from "./lib/builds";
 import { useRecorderState } from "./lib/recordingData";
 import { isMatchPhase, phaseText, useFrequentHeroes, useGameState, useOwnAccountId, useSettingsQuery, useTauriEvent } from "./lib/live";
 import { defaultFilters, type Filters } from "./lib/filters";
+import { asksForTour, TOUR_STEPS, type Tour as TourState } from "./lib/tour";
 import { closeTo, goAhead, goBack, goOut, goTo, startTrail } from "./lib/trail";
 import { LivePage, type BuildPreset } from "./pages/Live";
 import type { HeroTab } from "./pages/Hero";
@@ -98,6 +100,12 @@ function FirstStart() {
   const game = useGameState();
   // Set once the setup is asked for again or finished; until then the stored flag decides.
   const [forced, setForced] = useState<boolean | null>(null);
+  const [tour, setTour] = useState<TourState>(null);
+  // The setup can wait a minute for Steam; what counts is the phase at its end.
+  const phase = useRef(game?.phase);
+  useEffect(() => {
+    phase.current = game?.phase;
+  }, [game?.phase]);
   useEffect(() => {
     const again = () => setForced(true);
     window.addEventListener("deadlock-stats:setup", again);
@@ -106,26 +114,34 @@ function FirstStart() {
   if (forced == null && (settings.isPending || game == null)) return null;
   const setup = forced ?? (settings.data ? !settings.data.setupDone : false);
   if (setup) {
+    // The setup keeps this function from the click on, and with it the value from before.
+    const onDone = () => {
+      setForced(false);
+      if (asksForTour(settings.data?.setupDone, phase.current)) setTour("ask");
+    };
     return (
       <div className="setup-shell">
         <TitleBar />
         <Suspense fallback={null}>
-          <SetupPage onDone={() => setForced(false)} />
+          <SetupPage onDone={onDone} />
         </Suspense>
       </div>
     );
   }
   // Without a match there is something to see on the own profile, and nothing on Live.
-  return <MainWindow start={isMatchPhase(game) ? "live" : "profile"} />;
+  return <MainWindow start={isMatchPhase(game) ? "live" : "profile"} tour={tour} onTour={setTour} />;
 }
 
-function MainWindow({ start }: { start: PageId }) {
+function MainWindow({ start, tour, onTour }: { start: PageId; tour: TourState; onTour: (tour: TourState) => void }) {
   const game = useGameState();
   const recorder = useRecorderState();
   const inMatch = game?.phase === "InMatch" || game?.phase === "MatchIntro";
   const mainRef = useRef<HTMLElement>(null);
   const [trail, setTrail] = useState(() => startTrail<Place>({ ...FIRST_VIEWS, page: start }));
-  const { page, accountId, section, heroId, heroTab, itemId, settings, match, video } = trail.now.place;
+  const step = typeof tour === "number" ? TOUR_STEPS[tour] : undefined;
+  // The tour's pages stay out of the trail, so the way back does not lead through them.
+  const place: Place = step ? { ...FIRST_VIEWS, page: step.page, settings: step.settings ?? FIRST_VIEWS.settings } : trail.now.place;
+  const { page, accountId, section, heroId, heroTab, itemId, settings, match, video } = place;
   const scrolled = () => mainRef.current?.scrollTop ?? 0;
   /** On to another view. Naming the page opens it on its first view, but for what else is named. */
   const go = (change: Partial<Place>) => {
@@ -187,10 +203,22 @@ function MainWindow({ start }: { start: PageId }) {
     go(id === "profile" && page !== "profile" ? { page: id, accountId, section } : { page: id });
   };
   useTauriEvent<null>("show-live", () => go({ page: "live" }));
+  /** However the tour ends, it ends on the page the app starts on. */
+  const endTour = () => {
+    onTour(null);
+    setTrail((t) => goTo(t, { ...FIRST_VIEWS, page: inMatch ? "live" : "profile" }, 0));
+  };
+  // Only a match that begins: in a running one the tour can be started from Settings.
+  useEffect(() => {
+    if (inMatch && tour != null) endTour();
+  }, [inMatch]);
+  useEffect(() => {
+    if (tour != null) void loadSettings();
+  }, [tour]);
   // A new view starts at its top; back and forward lead to where it was left.
   useLayoutEffect(() => {
-    mainRef.current?.scrollTo({ top: trail.now.scroll });
-  }, [trail.now]);
+    mainRef.current?.scrollTo({ top: step ? 0 : trail.now.scroll });
+  }, [trail.now, step]);
   const pressedAt = useRef(-SAME_PRESS_MS);
   useEffect(() => {
     const onMouse = (e: MouseEvent) => {
@@ -313,12 +341,12 @@ function MainWindow({ start }: { start: PageId }) {
                   onOpenProfile={openProfile}
                 />
               ) : (
-                <HeroesPage teams={teams} onTeams={setTeams} filters={filters} onFilters={setFilters} ownAccountId={ownAccountId} onHero={openHero} />
+                <HeroesPage teams={step ? NO_TEAMS : teams} onTeams={setTeams} filters={filters} onFilters={setFilters} ownAccountId={ownAccountId} onHero={openHero} />
               ))}
             {page === "items" && <ItemsPage key={`${itemId}:${itemSearches}`} openItem={itemId} filters={filters} onFilters={setFilters} />}
             {page === "leaderboard" && <LeaderboardPage ownAccountId={ownAccountId} onOpenProfile={openProfile} />}
             {page === "recordings" && <RecordingsPage key={visit} ownAccountId={ownAccountId} open={video} onOpen={(open) => (open ? go({ video: open }) : close())} onSettings={() => openSettings("recording")} />}
-            {page === "settings" && <SettingsPage section={settings} onSection={(id) => go({ settings: id })} />}
+            {page === "settings" && <SettingsPage section={settings} onSection={(id) => go({ settings: id })} onTour={() => onTour(0)} />}
           </Suspense>
         </main>
       </div>
@@ -327,6 +355,7 @@ function MainWindow({ start }: { start: PageId }) {
           <TeamDialog version={version} onClose={() => setTeamOpen(false)} />
         </Suspense>
       )}
+      {tour != null && <Tour tour={tour} onTour={onTour} onEnd={endTour} />}
       <AutoLoadBuild game={game} />
     </div>
   );

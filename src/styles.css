@@ -818,6 +818,17 @@ button.hero-line:focus-visible { outline: 2px solid var(--gold); outline-offset:
 .setup-foot { display: flex; align-items: center; gap: 24px; }
 .setup-foot .btn { flex: none; margin-left: auto; }
 
+/* ---------- Quick tour ---------- */
+.tour { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: var(--text); }
+.tour.dim { background: #0b0a09b3; }
+.tour::backdrop { background: none; }
+.tour-ring { position: absolute; border-radius: var(--r-ctl); box-shadow: 0 0 0 2px var(--gold), 0 0 0 100vmax #0b0a09b3; }
+.tour-card { position: absolute; box-sizing: border-box; width: 320px; padding: 16px 18px; border: 1px solid var(--line-strong); border-radius: var(--r-card); background: var(--panel); box-shadow: var(--shadow); }
+.tour-card h2 { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 750; letter-spacing: 0.01em; }
+.tour-card p { margin: 6px 0 16px; }
+.tour-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.tour-foot > .num { margin-right: auto; }
+
 /* GitHub profile pictures in the team dialog; the first letter shows until the image loads */
 .avatar { position: relative; display: grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; background: var(--panel-3); border: 1px solid var(--line-strong); }
 .avatar-letter { color: var(--gold); font-weight: 700; font-size: var(--fs-sm); }

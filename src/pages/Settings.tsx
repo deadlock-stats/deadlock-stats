@@ -46,7 +46,7 @@ function BuildLoaderPanel(props: PanelProps) {
             </button>
           )}
         </div>
-        <label className="check">
+        <label className="check" data-tour="auto-load">
           <input
             type="checkbox"
             checked={view?.autoLoad ?? true}
@@ -176,11 +176,12 @@ function Toggle({
   hint,
   checked,
   command,
+  tour,
   ...props
-}: PanelProps & { label: string; hint: React.ReactNode; checked: boolean | undefined; command: string }) {
+}: PanelProps & { label: string; hint: React.ReactNode; checked: boolean | undefined; command: string; tour?: string }) {
   const { busy, run } = useRun(props);
   return (
-    <label className="check">
+    <label className="check" data-tour={tour}>
       <input
         type="checkbox"
         checked={checked ?? false}
@@ -305,6 +306,7 @@ export function OverlayPanel(props: PanelProps) {
           hint="Not in full screen. Use borderless window."
           checked={props.view?.autoOverlay ?? true}
           command="set_auto_overlay"
+          tour="overlay"
         />
         {mpo && (
           <Toggle
@@ -381,7 +383,9 @@ const TABS = [
 ] as const;
 export type SettingsSection = (typeof TABS)[number]["id"];
 
-export function SettingsPage({ section, onSection }: { section: SettingsSection; onSection: (section: SettingsSection) => void }) {
+type SettingsProps = { section: SettingsSection; onSection: (section: SettingsSection) => void; onTour: () => void };
+
+export function SettingsPage({ section, onSection, onTour }: SettingsProps) {
   const { view, setView, error, setError } = useSettingsPanel();
   const props = { view, onView: setView, onError: setError };
   const [uninstalling, setUninstalling] = useState(false);
@@ -395,6 +399,9 @@ export function SettingsPage({ section, onSection }: { section: SettingsSection;
         label="Settings"
         aside={
           <div className="row nowrap">
+            <button className="btn ghost tiny" type="button" onClick={onTour}>
+              Take the tour
+            </button>
             <button className="btn ghost tiny" type="button" onClick={() => window.dispatchEvent(new Event("deadlock-stats:setup"))}>
               Run setup again
             </button>

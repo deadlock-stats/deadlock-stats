@@ -344,6 +344,7 @@ Depth is mostly tonal. Each surface is a step lighter than the one beneath it (g
 - **Focus glow** (`box-shadow: 0 0 0 3px #e8cf9a26`): Inputs and selects on focus, together with a gold border.
 - **Live halo** (`box-shadow: 0 0 0 3px #5ccb8b33`): The status dot while a match is live.
 - **Unlock ring** (`box-shadow: inset 0 0 0 1px var(--gold)`): The skill cell where an ability is unlocked. The selected tier entry uses the same idea at 1.5px.
+- **Tour ring** (`box-shadow: 0 0 0 2px var(--gold), 0 0 0 100vmax #0b0a09b3`): The element a step of the quick tour points at. The spread dims everything else, like the backdrop of a dialog.
 
 ### Named Rules
 **The Hairline First Rule.** Every surface has a 1px hairline. The shadow is a quiet lift for top-level cards, tiles and the dialog only. Inner groupings (enemy counters, closest builds, build categories) step up one tone, carry no shadow and keep their hairline.
