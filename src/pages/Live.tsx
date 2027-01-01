@@ -6,12 +6,13 @@ import { LiveSoulsView, TeamSouls } from "../components/LiveSouls";
 import { LiveMatchesOff } from "../components/LiveMatches";
 import { BuildActions } from "../components/LoadBuild";
 import { HeroPortrait, Icon, PageHeader, Skeleton } from "../components/ui";
-import { call, type GameState } from "../lib/api";
+import { call, type GameState, type SettingsView } from "../lib/api";
 import { useCurrentHero, useHeroById } from "../lib/assets";
 import { defaultFilters } from "../lib/filters";
 import { useMatchTeams } from "../lib/enemies";
-import { expectedPlayers, isMatchPhase, modPresent, phaseText, useLiveRoster, useSettingsView } from "../lib/live";
+import { expectedPlayers, isMatchPhase, modPresent, phaseText, useLaunchStatus, useLiveRoster, useSettingsView } from "../lib/live";
 import { rosterTeams } from "../lib/roster";
+import { seesMatches } from "../lib/setup";
 import { EnemyLedger, RosterStatus, RosterView } from "./RosterView";
 
 const modeText: Record<string, string> = {
@@ -134,7 +135,7 @@ export function LivePage({ game, onOpenProfile, onOpenBuilds, onSettings }: Prop
       {!hero && !inMatch && game != null && (
         <NoMatch
           game={game}
-          missing={game.phase !== "NotRunning" || !settings ? null : settings.effectiveGamePath == null ? "game" : settings.consoleLogExists ? null : "log"}
+          settings={settings}
           onSettings={onSettings}
         >
           {overlayButton}
@@ -145,7 +146,10 @@ export function LivePage({ game, onOpenProfile, onOpenBuilds, onSettings }: Prop
 }
 
 /** Nothing runs: says so, and what is missing if the app could not see a match either. */
-function NoMatch({ game, missing, onSettings, children }: { game: GameState; missing: "game" | "log" | null; onSettings: () => void; children: ReactNode }) {
+function NoMatch({ game, settings, onSettings, children }: { game: GameState; settings: SettingsView | null; onSettings: () => void; children: ReactNode }) {
+  const unseen = game.phase === "NotRunning" && settings != null;
+  const { status } = useLaunchStatus(unseen);
+  const missing = !unseen ? null : settings.effectiveGamePath == null ? "game" : seesMatches(status, settings.consoleLogExists) ? null : "log";
   const loading = game.phase === "MatchIntro" || game.phase === "InMatch";
   return (
     <div className="live-idle">

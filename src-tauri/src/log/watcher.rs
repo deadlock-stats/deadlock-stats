@@ -177,10 +177,18 @@ impl Default for LogFollower {
 }
 
 fn written_recently(meta: &std::fs::Metadata) -> bool {
+    younger_than(meta, RECENT_WRITE)
+}
+
+fn younger_than(meta: &std::fs::Metadata, limit: Duration) -> bool {
     meta.modified()
         .ok()
         .and_then(|modified| SystemTime::now().duration_since(modified).ok())
-        .is_some_and(|age| age < RECENT_WRITE)
+        .is_some_and(|age| age < limit)
+}
+
+pub fn written_within(path: &Path, limit: Duration) -> bool {
+    std::fs::metadata(path).is_ok_and(|meta| younger_than(&meta, limit))
 }
 
 /// What the watcher knew about a match when its lobby closed.

@@ -608,6 +608,8 @@ export type LaunchStatus = {
   condebug: boolean;
   steamRunning: boolean;
   gameRunning: boolean;
+  /** `console.log` was written to in the last two hours. */
+  logging: boolean;
 };
 
 export type SettingsView = {

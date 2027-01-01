@@ -11,6 +11,7 @@ import { RecordingSettingsPanels } from "../components/RecordingSettings";
 import { HotkeyRow, useRun, type PanelProps } from "../components/settingsParts";
 import { errorText } from "../lib/format";
 import { modPresent, settingsViewKey, useLaunchStatus, useSettingsQuery } from "../lib/live";
+import { seesMatches } from "../lib/setup";
 import { FAST_DETAILS_HINT, WINDOWS } from "../lib/platform";
 import { checkForUpdate, installUpdate, useUpdateState } from "../lib/updater";
 import { getVersion } from "@tauri-apps/api/app";
@@ -152,7 +153,7 @@ export function GameFolderPanel(props: PanelProps) {
 
 function LiveMatchesPanel({ view }: { view: SettingsView | null }) {
   const { status } = useLaunchStatus();
-  const on = status?.condebug || view?.consoleLogExists;
+  const on = seesMatches(status, view?.consoleLogExists ?? false);
   return (
     <Panel title="Live matches" aside={status && <span className={`tag ${on ? "ok" : "missing"}`}>{on ? "on" : "off"}</span>}>
       <div className="stack">

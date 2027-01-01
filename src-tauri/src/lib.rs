@@ -389,10 +389,14 @@ struct SettingsView {
     can_uninstall: bool,
 }
 
+fn console_log(stored: &settings::Settings) -> Option<PathBuf> {
+    settings::effective_game_path(stored).as_deref().map(log::watcher::console_log_path)
+}
+
 fn settings_view(state: &AppState) -> SettingsView {
     let stored = settings::load(&state.config_dir);
     let effective = settings::effective_game_path(&stored);
-    let log_path = effective.as_deref().map(log::watcher::console_log_path);
+    let log_path = console_log(&stored);
     let game_fullscreen = effective.as_deref().is_some_and(overlay::game_fullscreen);
     SettingsView {
         game_path: stored.game_path.clone(),
@@ -551,7 +555,8 @@ async fn set_auto_overlay(state: State<'_, AppState>, enabled: bool) -> Result<S
 #[tauri::command]
 async fn get_launch_options(state: State<'_, AppState>) -> Result<launchoptions::LaunchStatus, String> {
     let played = state.game_state.read().await.local_account_id;
-    tauri::async_runtime::spawn_blocking(move || launchoptions::status(played)).await.map_err(|e| e.to_string())
+    let log = console_log(&settings::load(&state.config_dir));
+    tauri::async_runtime::spawn_blocking(move || launchoptions::status(played, log.as_deref())).await.map_err(|e| e.to_string())
 }
 
 /// Adds `-condebug` to Deadlock's Steam launch options: closes Deadlock (only with
@@ -560,8 +565,9 @@ async fn get_launch_options(state: State<'_, AppState>) -> Result<launchoptions:
 #[tauri::command]
 async fn add_condebug(state: State<'_, AppState>, close_game: bool) -> Result<launchoptions::LaunchStatus, String> {
     let played = state.game_state.read().await.local_account_id;
+    let log = console_log(&settings::load(&state.config_dir));
     let backups = state.config_dir.join("backups");
-    tauri::async_runtime::spawn_blocking(move || launchoptions::add_condebug(played, close_game, &backups))
+    tauri::async_runtime::spawn_blocking(move || launchoptions::add_condebug(played, log.as_deref(), close_game, &backups))
         .await
         .map_err(|e| e.to_string())?
 }

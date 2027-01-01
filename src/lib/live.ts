@@ -90,9 +90,9 @@ const launchStatusKey = ["launch-status"];
 const launchStatus = () => call<LaunchStatus>("get_launch_options");
 
 /** Deadlock's launch options and whether Steam and Deadlock run. `store` takes the answer of a change. */
-export function useLaunchStatus() {
+export function useLaunchStatus(enabled = true) {
   const client = useQueryClient();
-  const query = useQuery({ queryKey: launchStatusKey, queryFn: launchStatus, staleTime: 0, refetchOnWindowFocus: true });
+  const query = useQuery({ queryKey: launchStatusKey, queryFn: launchStatus, enabled, staleTime: 0, refetchOnWindowFocus: true });
   return {
     status: query.data ?? null,
     error: query.error,

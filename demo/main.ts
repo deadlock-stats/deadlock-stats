@@ -84,7 +84,7 @@ mockIPC(
       case "recording_cleanup": return { count: 0, bytes: 0 };
       case "recommended_build": case "kept_board": return null;
       case "refresh_profile": return { historySynced: true, historyWaitMin: null };
-      case "get_launch_options": case "add_condebug": return { accountId: OWN, options: "-condebug", condebug: true, steamRunning: true, gameRunning: true };
+      case "get_launch_options": case "add_condebug": return { accountId: OWN, options: "-condebug", condebug: true, steamRunning: true, gameRunning: true, logging: true };
       case "get_build_load": return buildLoad;
       case "load_build": return loadBuild(String(a.id));
       case "set_auto_load": return change({ autoLoad: a.enabled });

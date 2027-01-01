@@ -11,6 +11,7 @@
 //! The Deadlock Mod Manager adds `-condebug` itself when it starts the game and never writes this
 //! file, so both can be used side by side; a doubled `-condebug` does no harm.
 
+use crate::log::watcher::written_within;
 use crate::steam;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -21,6 +22,8 @@ pub const DEADLOCK_APP_ID: &str = "1422450";
 const FLAG: &str = "-condebug";
 const STEAM_EXIT_TIMEOUT: Duration = Duration::from_secs(60);
 const GAME_EXIT_TIMEOUT: Duration = Duration::from_secs(15);
+/// Long enough for a game that idles in its menu without a new line.
+const LOGGING: Duration = Duration::from_secs(2 * 60 * 60);
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -33,6 +36,8 @@ pub struct LaunchStatus {
     pub condebug: bool,
     pub steam_running: bool,
     pub game_running: bool,
+    /// `console.log` was written to not long ago, so a running game logs.
+    pub logging: bool,
 }
 
 // ------------------------------------------------------------------ VDF (text KeyValues)
@@ -392,7 +397,7 @@ fn close_steam(steam_root: &Path) -> Result<(), String> {
 
 // ------------------------------------------------------------------ status and change
 
-pub fn status(played: Option<u64>) -> LaunchStatus {
+pub fn status(played: Option<u64>, log: Option<&Path>) -> LaunchStatus {
     let running_now = processes();
     let steam_running = is_listed(&running_now, STEAM_PROCESS);
     let game_running = is_listed(&running_now, GAME_PROCESS);
@@ -408,13 +413,14 @@ pub fn status(played: Option<u64>) -> LaunchStatus {
         options,
         steam_running,
         game_running,
+        logging: log.is_some_and(|path| written_within(path, LOGGING)),
     }
 }
 
 /// Adds `-condebug` to Deadlock's launch options. Blocks for up to about a minute and a half
 /// while Deadlock and Steam close. `close_game`: the player agreed to close a running Deadlock.
-pub fn add_condebug(played: Option<u64>, close_game_ok: bool, backup_dir: &Path) -> Result<LaunchStatus, String> {
-    let before = status(played);
+pub fn add_condebug(played: Option<u64>, log: Option<&Path>, close_game_ok: bool, backup_dir: &Path) -> Result<LaunchStatus, String> {
+    let before = status(played, log);
     if before.condebug {
         return Ok(before);
     }
@@ -461,7 +467,7 @@ pub fn add_condebug(played: Option<u64>, close_game_ok: bool, backup_dir: &Path)
         crate::log_line(format_args!("[launch] could not start Steam again: {e}"));
     }
     result?;
-    Ok(status(played))
+    Ok(status(played, log))
 }
 
 #[cfg(test)]
@@ -544,7 +550,7 @@ mod tests {
     #[test]
     #[ignore = "reads the Steam settings on this computer"]
     fn reads_this_computer() {
-        let s = status(None);
+        let s = status(None, None);
         println!("options {:?}, condebug {}, steam {}, game {}", s.options, s.condebug, s.steam_running, s.game_running);
         assert!(s.account_id.is_some());
         // Dry run in memory: the change is one added or edited line.
