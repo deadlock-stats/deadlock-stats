@@ -159,6 +159,6 @@ export async function answer(path: string): Promise<unknown> {
   }
   // The period filter: the recording is of the default 14 days.
   const days = (NOW - Number(q.get("min_unix_timestamp"))) / 86400;
-  if (/^analytics\/(item-stats|hero-stats|hero-counter-stats|hero-synergy-stats|ability-order-tree)$/.test(p) && Math.abs(days - 14) > 1.5) throw NOT_RECORDED;
+  if (/^analytics\/(item-stats|item-permutation-stats|hero-stats|hero-counter-stats|hero-synergy-stats|ability-order-tree)$/.test(p) && Math.abs(days - 14) > 1.5) throw NOT_RECORDED;
   return recorded(path);
 }

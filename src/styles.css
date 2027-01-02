@@ -754,7 +754,9 @@ html:has(.overlay), body:has(.overlay) { overflow: hidden; background: var(--bg)
 .live-souls .grade-sign { position: static; }
 .overlay-bar .live-souls { margin: 0 auto 0 12px; padding-right: 10px; font-size: var(--fs-sm); }
 .overlay-bar .live-souls strong { font-size: 18px; }
-.compact-build { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; border-top: 1px solid var(--line); padding-top: 6px; }
+.compact-build { border-top: 1px solid var(--line); padding-top: 6px; }
+.compact-pair { display: flex; gap: 14px; }
+.compact-pair > :first-child:not(:last-child) { min-width: calc(50% - 7px); }
 .compact-row { display: flex; align-items: center; gap: 3px; height: 26px; font-size: var(--fs-xs); }
 .compact-row > .muted { width: 42px; flex: none; }
 

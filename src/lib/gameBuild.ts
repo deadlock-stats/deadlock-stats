@@ -16,6 +16,9 @@ const winRate = (rate: number) => `${percent(rate)} WR`;
 const minutes = (s: number | null) => (s == null ? null : aboutMinutes(s));
 const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
 
+/** The height of a 340 wide group in the shop: four items to a row, and room for two rows at least. */
+const groupHeight = (items: number) => 44 + 120 * Math.max(2, Math.ceil(items / 4));
+
 /** The recommendation as an in-game build, with the numbers as item notes. */
 function toGameBuild(
   build: RecommendedBuild,
@@ -30,7 +33,7 @@ function toGameBuild(
   const core = (name: string, entries: BuildEntry[]): GameBuildCategory => ({
     name,
     width: 340,
-    height: 284,
+    height: groupHeight(entries.length),
     mods: entries.map((e) => mod(e, join(minutes(e.avgBuyS), winRate(e.winRate), e.against.length ? `strong vs ${names(e.against)}` : null))),
   });
   const categories: GameBuildCategory[] = [

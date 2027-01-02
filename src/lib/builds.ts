@@ -8,7 +8,7 @@ import {
   buildSearchSchema,
   call,
   heroBuildStatsSchema,
-  itemValueSchema,
+  itemPairSchema,
   itemStatsRowSchema,
   query,
   type Item,
@@ -16,7 +16,7 @@ import {
 } from "./api";
 import { heroAbilities, pickAbilityOrder } from "./abilityOrder";
 import { shopItemIndex, useHeroes, useItems } from "./assets";
-import { phaseBuild, PHASES, selectBuild, selectCounters, sumByItem, type PhaseBuild, type RecommendedBuild } from "./buildSelection";
+import { PAIR_MIN_MATCHES, phaseBuild, PHASES, selectBuild, selectCounters, sumByItem, type PhaseBuild, type RecommendedBuild } from "./buildSelection";
 import { countersPath, defaultFilters, filterParams, heroStatsPath, sinceDays, synergiesPath, useCounters, useHeroStats, useSynergies, type Filters } from "./filters";
 import { wilsonLower } from "./format";
 import { loadingError, retryLater } from "./retry";
@@ -27,13 +27,10 @@ const itemStatsPath = (params: Params) => `/v1/analytics/item-stats${query(param
 /** Down to a single purchase, so the phases add up to all there were (`sumByItem`). */
 const phasePath = (heroId: number, phase: Phase, filters: Filters) =>
   itemStatsPath({ ...filterParams(filters), hero_id: heroId, min_bought_at_s: phase.min || undefined, max_bought_at_s: phase.max, min_matches: 1 });
-const valuesPath = (heroId: number, phase: Phase, filters: Filters) =>
-  `/v1/analytics/item-wpa-stats${query({ ...filterParams(filters), hero_ids: heroId, min_bought_at_s: phase.min || undefined, max_bought_at_s: phase.max })}`;
+const pairsPath = (heroId: number, filters: Filters) =>
+  `/v1/analytics/item-permutation-stats${query({ ...filterParams(filters), hero_id: heroId, comb_size: 2, min_matches: PAIR_MIN_MATCHES })}`;
 const abilityTreePath = (heroId: number, filters: Filters) => `/v1/analytics/ability-order-tree${query({ ...filterParams(filters), hero_id: heroId, min_matches: 100 })}`;
 const imbuePath = (heroId: number, filters: Filters) => itemStatsPath({ ...filterParams(filters), hero_id: heroId, bucket: "imbued_ability", min_matches: 20 });
-
-/** The phases whose items have values. */
-const VALUED_PHASES = PHASES.slice(0, 2);
 
 export function itemStats(params: Params) {
   return apiGet(itemStatsPath(params), z.array(itemStatsRowSchema));
@@ -49,7 +46,7 @@ export function usePreloadedBuilds(heroIds: number[], enabled: boolean) {
     if (!enabled || !heroes) return;
     const ofHero = (id: number) => [
       ...PHASES.map((phase) => phasePath(id, phase, defaultFilters)),
-      ...VALUED_PHASES.map((phase) => valuesPath(id, phase, defaultFilters)),
+      pairsPath(id, defaultFilters),
       abilityTreePath(id, defaultFilters),
       imbuePath(id, defaultFilters),
     ];
@@ -91,30 +88,26 @@ export function usePhaseBuild(heroId: number | null, filters: Filters) {
   };
 }
 
-/** A build has to be in the game before the first purchase, so it does not wait longer for the values. */
-const VALUES_WAIT_MS = 20_000;
+/** A build has to be in the game before the first purchase, so it does not wait longer for the pairs. */
+const PAIRS_WAIT_MS = 10_000;
 
 /**
- * What the items add to the chance to win, for the lane and the mid game. The API calls this
- * experimental: when it fails or takes too long, the build does without for as long as it is shown,
- * so items do not change under the player's eyes.
+ * Which items are bought together. When this fails or takes too long, the build does without for as
+ * long as it is shown, so items do not change under the player's eyes.
  */
-function useItemValues(heroId: number | null, filters: Filters) {
-  const results = useQueries({
-    queries: VALUED_PHASES.map((phase) => ({
-      queryKey: ["item-values", heroId, phase.id, filters],
-      enabled: heroId != null,
-      retry: false,
-      retryOnMount: false,
-      queryFn: () =>
-        Promise.race([
-          apiGet(valuesPath(heroId ?? 0, phase, filters), z.array(itemValueSchema)),
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("The item values took too long.")), VALUES_WAIT_MS)),
-        ]),
-    })),
+function useItemPairs(heroId: number | null, filters: Filters) {
+  const pairs = useQuery({
+    queryKey: ["item-pairs", heroId, filters],
+    enabled: heroId != null,
+    retry: false,
+    retryOnMount: false,
+    queryFn: () =>
+      Promise.race([
+        apiGet(pairsPath(heroId ?? 0, filters), z.array(itemPairSchema)),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("The item pairs took too long.")), PAIRS_WAIT_MS)),
+      ]),
   });
-  const values = useMemo(() => results.map((r) => r.data), [results.map((r) => r.dataUpdatedAt).join()]);
-  return { values, isPending: heroId != null && results.some((r) => r.isPending) };
+  return { pairs: pairs.data, isPending: heroId != null && pairs.isPending };
 }
 
 /**
@@ -297,13 +290,13 @@ export function useCommunityBuilds(heroId: number | null, highElo = false) {
  */
 export function useRecommendedBuild(heroId: number | null, enemyIds: number[], filters: Filters) {
   const build = usePhaseBuild(heroId, filters);
-  const { values, isPending: valuesPending } = useItemValues(heroId, filters);
+  const { pairs, isPending: pairsPending } = useItemPairs(heroId, filters);
   const counter = useCounterItems(heroId, enemyIds, filters);
 
   const rec: RecommendedBuild | null = useMemo(() => {
-    if (heroId == null || build.isPending || build.error || valuesPending) return null;
-    return selectBuild(build.phases, counter.counterItems, counter.byEnemy, values);
-  }, [heroId, build.phases, build.isPending, build.error, values, valuesPending, counter.counterItems, counter.byEnemy]);
+    if (heroId == null || build.isPending || build.error || pairsPending) return null;
+    return selectBuild(build.phases, counter.counterItems, counter.byEnemy, pairs);
+  }, [heroId, build.phases, build.isPending, build.error, pairs, pairsPending, counter.counterItems, counter.byEnemy]);
 
   return {
     /** Null while it loads and when its items could not be loaded (`error`). */

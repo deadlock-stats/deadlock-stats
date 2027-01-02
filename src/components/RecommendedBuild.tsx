@@ -116,7 +116,7 @@ export function RecommendedBuildView({ heroId, enemyIds, filters, heroById }: Pr
     <details className="why build-legend">
       <summary>How to read this</summary>
       <p>
-        Win rate, purchases, average buy time. Lane and Mid game: a common item gives way to one that clearly helps more for the same price.
+        Win rate, purchases, average buy time. Lane, Mid and Late game: what most players of this hero buy together, in the order they buy it.
         Counter: points above the item's usual win rate. If ahead: strong when bought before 10 minutes.
       </p>
     </details>
@@ -276,7 +276,7 @@ function stepTitle(s: AbilityOrder["steps"][number], fromStats: boolean) {
   return parts.filter(Boolean).join(" · ");
 }
 
-/** The overlay's build, same as on the Live page: the three phases on the left, what depends on the match on the right. */
+/** The overlay's build, same as on the Live page. Lane and Mid game get the full width: they can have twelve items. */
 export function CompactBuild({ heroId, enemyIds, filters }: { heroId: number; enemyIds: number[]; filters: Filters }) {
   const { build, error } = useRecommendedBuild(heroId, enemyIds, filters);
   const { order } = useAbilityOrder(heroId, filters);
@@ -292,9 +292,14 @@ export function CompactBuild({ heroId, enemyIds, filters }: { heroId: number; en
     );
   return (
     <div className="compact-build">
-      <div>{(["lane", "mid", "late"] as const).map(row)}</div>
-      <div>
-        {(["counter", "ahead"] as const).map(row)}
+      {row("lane")}
+      {row("mid")}
+      <div className="compact-pair">
+        {row("late")}
+        {row("ahead")}
+      </div>
+      <div className="compact-pair">
+        {row("counter")}
         {order && (
           <div className="compact-row">
             <span className="muted">Skills</span>

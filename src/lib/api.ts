@@ -139,9 +139,9 @@ export const itemStatsRowSchema = z
   .loose();
 export type ItemStatsRow = z.infer<typeof itemStatsRowSchema>;
 
-/** Percentage points an item adds to the chance to win, against others bought in the same situation, with the ends of its interval. */
-export const itemValueSchema = z.object({ item_id: num, wpa: z.number(), wpa_low: z.number(), wpa_high: z.number() }).loose();
-export type ItemValue = z.infer<typeof itemValueSchema>;
+/** In how many matches two items were bought by the same player. */
+export const itemPairSchema = z.object({ item_ids: z.array(num), matches: num }).loose();
+export type ItemPair = z.infer<typeof itemPairSchema>;
 
 export const heroBuildStatsSchema = z.object({ hero_id: num, hero_build_id: num, wins: num, losses: num, matches: num, players: optNum }).loose();
 

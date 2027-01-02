@@ -19,9 +19,27 @@ test("compares an item with items of the same price in its phase", () => {
   assert.ok(Math.abs(delta(5)) < 1e-9, "wins often, but so does everyone who can afford one");
 });
 
-test("the lane takes what most players buy, in the order they buy it", () => {
-  const build = selectBuild(phases([row(1, 0.4, 0.5, 300), row(2, 0.6, 0.5, 60), row(3, 0.05, 0.6, 10), row(4, 0.5, 0.4, 20)]), [], []);
-  assert.deepEqual(ids(build.lane), [2, 1], "3 is rare, 4 loses against its price");
+test("what most players buy is in the build, however little it stands out, in the order they buy it", () => {
+  const rows = [row(1, 0.8, 0.46, 300), row(2, 0.6, 0.5, 60), row(3, 0.03, 0.6, 10), row(4, 0.3, 0.45, 20), row(5, 0.2, 0.5, 200)];
+  const build = selectBuild(phases(rows), [], []);
+  assert.deepEqual(ids(build.lane), [2, 5, 1], "3 is rare, 4 is not core and loses against its price");
+});
+
+test("an item counts over the whole match and stands where it is mostly bought", () => {
+  const build = selectBuild(phases([row(7, 0.18, 0.4)], [row(7, 0.25, 0.4)]), [], []);
+  assert.deepEqual(ids(build.mid), [7]);
+  assert.deepEqual(ids(build.lane), []);
+});
+
+test("of two playstyles the build takes the more common one", () => {
+  const mid = [row(1, 0.9, 0.5, 700), row(2, 0.55, 0.5, 800), row(3, 0.45, 0.5, 900), row(4, 0.5, 0.5, 1000)];
+  const pair = (a, b, share) => ({ item_ids: [a, b], matches: share * HERO_MATCHES });
+  const pairs = [pair(1, 2, 0.5), pair(1, 3, 0.4), pair(1, 4, 0.48), pair(2, 4, 0.4), pair(3, 4, 0.1)];
+  assert.deepEqual(ids(selectBuild(phases([], mid), [], [], pairs).mid), [1, 2, 4], "3 is hardly ever bought with 2 or 4");
+  assert.deepEqual(ids(selectBuild(phases([], mid), [], []).mid), [1, 2, 3, 4], "without pairs each item counts on its own");
+  const few = mid.map((r) => ({ ...r, matches: r.matches / 10, wins: r.wins / 10 }));
+  const small = PHASES.map((p, i) => phaseBuild(p, i === 1 ? few : [], items, HERO_MATCHES / 10));
+  assert.deepEqual(ids(selectBuild(small, [], [], [pair(1, 2, 0.05)]).mid), [1, 2, 3, 4], "too few matches to tell from pairs");
 });
 
 test("every item stands in one section", () => {
@@ -49,18 +67,6 @@ test("an item's purchases add up over the phases, its buy time by how many there
   const bought = (item_id, matches, wins, avg_buy_time_s, sold) => ({ item_id, matches, wins, losses: matches - wins, avg_buy_time_s, sold });
   const rows = sumByItem([bought(1, 300, 150, 400, 30), bought(2, 50, 20, 500, null), bought(1, 100, 70, 800, 10), bought(2, 50, 30, 700, 5)]);
   assert.deepEqual(rows, [bought(1, 400, 220, 500, 40), bought(2, 100, 50, 600, null)]);
-});
-
-test("an item gives way only to a clearly better one of the same price", () => {
-  const lane = [row(1, 0.6, 0.5, 60), row(2, 0.5, 0.5, 300), row(3, 0.05, 0.5), row(5, 0.3, 0.5, 200), row(6, 0.2, 0.44, 100)];
-  const value = (item_id, wpa, error = 0.3) => ({ item_id, wpa, wpa_low: wpa - error, wpa_high: wpa + error });
-  const picked = (...values) => selectBuild(phases(lane), [], [], [values]);
-  assert.deepEqual(ids(picked().lane), [1, 5, 2], "6 loses against its price");
-  const better = picked(value(1, 0), value(2, 0), value(3, 5), value(5, -0.5), value(6, 0.8));
-  assert.deepEqual(ids(better.lane), [1, 6, 2], "3 is rare, 6 takes the place of 5");
-  assert.ok(!Object.values(better).flatMap(ids).includes(5), "the old item is no extra either");
-  assert.deepEqual(ids(picked(value(5, 0), value(6, 0.5)).lane), [1, 5, 2], "too close to call");
-  assert.deepEqual(ids(picked(value(1, -2), value(6, 0.8)).lane), [1, 5, 2], "1 costs less, the value of 5 is unknown");
 });
 
 test("without statistics there is no build, even with counters", () => {

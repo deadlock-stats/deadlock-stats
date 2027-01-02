@@ -439,7 +439,7 @@ Headers are labels (11px, 600, uppercase, Dust, no wrap) above a hairline. Cells
 **The Few Games Rule.** A single player's win rate over fewer than 10 games is grey, never red or green.
 
 ### Overlay
-The compact twin of the Live page: the teams stand side by side, team heads become 15px display titles over a single hairline with no wash or card, and every player gets one 25px line (22px hero, 20px rank, name, games on the hero, win rate; the rest is in the tooltip). The build becomes two columns of 22px item tiles behind 42px labels: the phases on the left, counters, spare souls and skills on the right. The title bar carries the own souls and, larger, the signed difference to the rank in Win Green or Loss Red, so it stays when the overlay is folded.
+The compact twin of the Live page: the teams stand side by side, team heads become 15px display titles over a single hairline with no wash or card, and every player gets one 25px line (22px hero, 20px rank, name, games on the hero, win rate; the rest is in the tooltip). The build becomes rows of 22px item tiles behind 42px labels: lane and mid game over the full width, then late game beside spare souls and counters beside skills. The title bar carries the own souls and, larger, the signed difference to the rank in Win Green or Loss Red, so it stays when the overlay is folded.
 
 **The Still Overlay Rule.** Nothing in the overlay animates or scrolls. Transitions and animations are forced off for every descendant. It must never cost the game a frame or the player's attention.
 
